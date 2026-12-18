@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>轻译 · 划词与框选</title><link rel="stylesheet" href="popup.css"></head><body>
+<main>
+<header><img src="icons/48.png" width="32" height="32" alt=""><h1>轻译</h1><span class="tag" id="state">划词翻译</span><input id="enabled" type="checkbox" role="switch" aria-label="启用轻译"></header>
+<nav><button class="on" id="homeTab">划词翻译</button><button id="wordsTab">生词本 <span id="count"></span></button></nav>
+<section id="home">
+<button id="capture" class="primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M7 12h10"/></svg>框选翻译 <kbd id="keyLabel">Alt + Q</kbd></button>
+<p class="hint">划选英文即可查词或翻译，图片文字用框选。</p>
+<div class="row"><label for="online">DeepSeek 句子翻译</label><input id="online" type="checkbox" role="switch"></div>
+<div class="row"><label for="autoStudy">自动标注句子成分</label><input id="autoStudy" type="checkbox" role="switch"></div>
+<details id="config" name="keys"><summary>DeepSeek 密钥 <span id="keyState"></span></summary>
+<div class="keys"><input id="api" type="password" autocomplete="off" spellcheck="false" placeholder="输入 DeepSeek API 密钥" aria-label="DeepSeek API 密钥"><button id="store">保存</button></div>
+<div class="links"><button id="test">测试翻译</button><button id="forget">清除密钥</button></div>
+</details>
+<section class="speechPanel">
+<div class="row"><label for="speech">点击朗读</label><input id="speech" type="checkbox" role="switch"></div>
+<div class="voicePreview">
+<div class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="selectedVoice"><strong>温柔女教师</strong><small>MiniMax · speech-2.8-turbo</small></div>
+<button type="button" id="listen" aria-label="试听温柔女教师">试听</button>
+</div>
+<details id="speechConfig" name="keys"><summary>MiniMax 语音密钥 <span id="speechKeyState"></span></summary>
+<div class="keys"><input id="speechApi" aria-label="MiniMax 语音密钥" placeholder="输入 MiniMax API 密钥" type="password" autocomplete="off" spellcheck="false"><button id="storeSpeech">保存</button></div>
+<div class="links"><span>仅用于 MiniMax 语音合成</span><button id="forgetSpeech">清除语音密钥</button></div>
+</details>
+</section>
+<p class="hint">查词和图片识别在本机完成。翻译和标注会将所选英文发给 DeepSeek。点击朗读才将对应文字发给 MiniMax。</p>
+</section>
+<section id="book" hidden>
+<div class="links"><span>本机收藏</span><button id="export">导出 CSV</button></div>
+<div id="list"></div>
+</section>
+<div role="status" id="message"></div>
+</main>
+<script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>
