@@ -1,12 +1,16 @@
 # Lread
 
-在 Ego Lite 的普通网页上选中英文，松开鼠标即可查词、看句子成分和中文翻译。图片中的英文可以按 **Alt + Q** 框选。朗读需要主动点击喇叭。
+在 Microsoft Edge 或 Ego Lite 桌面版的普通网页上选中英文，松开鼠标即可查词、看句子成分和中文翻译。图片中的英文可以按 **Alt + Q** 框选。朗读需要主动点击喇叭。
 
-[下载最新版插件](https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread-EgoLite.zip) · [SHA-256 校验文件](https://github.com/Leebackto2005/LightRead/releases/latest/download/SHA256SUMS.txt) · [在线阅读](https://wuliaoplus.fun/lightread/) · [使用指南](GUIDE.md) · [第三方组件](THIRD_PARTY.md)
+[下载最新版插件](https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread.zip) · [SHA-256 校验文件](https://github.com/Leebackto2005/LightRead/releases/latest/download/SHA256SUMS.txt) · [在线阅读](https://wuliaoplus.fun/lightread/) · [使用指南](GUIDE.md) · [第三方组件](THIRD_PARTY.md)
 
 安装包内含本地词典和六篇公开读物，可直接查词、阅读和练习。在线翻译、生成新文章和朗读需要在插件中配置自己的密钥。安装包不包含个人词书、学习进度或密钥。
 
-![Lread 1.6.0 浅色划词浮窗，字符从卡片底部向上滚动，原文和中文译文固定显示](docs/selection.png)
+![Lread 浅色划词浮窗，字符从卡片底部向上滚动，原文和中文译文固定显示](docs/selection.png)
+
+## 1.6.1 桌面浏览器支持
+
+Microsoft Edge 和 Ego Lite 使用同一个安装包。插件会打开当前浏览器的扩展详情和快捷键设置。未分配图片框选快捷键时，可点「设置快捷键」，也可以直接点「图片框选」。
 
 ## 1.6.0 词文串学
 
@@ -26,9 +30,16 @@
 
 ## 三步安装
 
-1. 在 [Lread 公开阅读页](https://wuliaoplus.fun/lightread/#public) 右上角点「下载插件」，将 `Lread-EgoLite.zip` 解压到一个可以长期保留的文件夹。若已进入本机读本，先点「公开选读」。
-2. 在 Ego Lite 地址栏打开 `chrome://extensions/`，开启开发者模式，点“加载未打包的扩展程序”，选中包含 `manifest.json` 的文件夹。使用源码时选仓库内的 `extension/`。
-3. 需要随时划词时，在插件详情里把网站访问设为“在所有网站上”，然后刷新之前打开的网页。点击工具栏中的 Lread 图标，按需填写各自的密钥。只用本地查词时，两个密钥都可以留空。
+1. 在 [Lread 公开阅读页](https://wuliaoplus.fun/lightread/#public) 点「下载插件」，把 `Lread.zip` 解压到长期保留的文件夹。也可以直接使用仓库里的 `extension/`。
+2. 按下表打开当前浏览器的扩展管理页。开启开发人员模式后，选择包含 `manifest.json` 的文件夹。
+3. 刷新先前打开的普通网页，双击英文单词试用。按需在扩展详情中允许 Lread 访问目标网站。查本地词典不用密钥，在线翻译和朗读在各浏览器里单独配置。
+
+| 桌面浏览器 | 在地址栏打开 | 安装入口 |
+| --- | --- | --- |
+| Microsoft Edge | `edge://extensions/` | 开发人员模式 → 加载解压缩 |
+| Ego Lite | `chrome://extensions/` | 开发者模式 → 加载未打包的扩展程序 |
+
+两个浏览器的本地数据相互独立。首次使用 Edge 时，可在「词文串学 → 考研词书 → 本机导入」导入自己的词表。升级同一个浏览器里的旧版时，保留原来的安装路径，替换插件文件后点「重新加载」。详见[微软官方安装说明](https://learn.microsoft.com/zh-cn/microsoft-edge/extensions/getting-started/extension-sideloading)。
 
 | 你想做的事 | 操作 | 处理位置 |
 | --- | --- | --- |
@@ -61,8 +72,8 @@ python tools/build_reader.py
 
 其中 `tools/package.py` 构建扩展，`tools/build_reader.py` 仅生成可独立部署的公开阅读页。两者都从仓库中的 `extension/` 目录读取通用资源。网站专用的下载按钮和样式位于 `site/`。请勿使用带有个人数据的安装目录构建。
 
-发布新版本时，先把 `dist/Lread-EgoLite-<版本号>.zip`、`dist/Lread-EgoLite.zip` 和 `dist/SHA256SUMS.txt` 一起上传到同一份 GitHub Release，确认两份 ZIP 的 SHA-256 相同后再设为最新版。网站的「下载插件」依赖固定文件名 `Lread-EgoLite.zip`，无需随版本修改链接。
+发布新版本时，将 `dist/Lread-<版本号>.zip`、`dist/Lread.zip`、`dist/Lread-EgoLite.zip` 和 `dist/SHA256SUMS.txt` 一起上传到同一份 GitHub Release。确认三个 ZIP 的 SHA-256 相同后再设为最新版。网站使用 `Lread.zip`，原来的 `Lread-EgoLite.zip` 保留给旧链接。
 
 若更换了英美音标源文件，先运行 `python tools/package.py --build-ipa` 重新生成索引。打包程序会校验清单、资源、数据和敏感信息，在 `dist/` 下生成 ZIP 和 SHA-256 校验文件。代码中 `worker.js` 处理词典、DeepSeek 和截图调度，`tts.js` 对接 MiniMax，`audio.js` 在扩展的离屏页面中播放，`content.js` 显示卡片。`speech-ui.js` 负责弹窗、设置页、网页与后台的播放状态。`voice-config.js` 校验合成参数，`options.js` 管理设置页，`usage.js` 汇总用量。
 
-本项目为独立浏览器扩展，生词本不与任何第三方学习账号同步。本版已在 Ego Lite 的本机样例页验证划词和句子翻译。另用本地词库和模拟接口检查输入查询、错误处理等逻辑。实际网页的显示、网络等待和播放体验请以使用的浏览器及服务为准。
+本项目为独立浏览器扩展。生词本不与第三方学习账号自动同步。使用 GitHub 安装包需通过浏览器的开发人员模式加载。联网服务的可用性、用量和费用以各自平台为准。

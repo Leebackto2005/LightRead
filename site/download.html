@@ -1,5 +1,6 @@
-<a id="downloadPlugin" href="https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread-EgoLite.zip"
-   aria-label="下载插件，GitHub 最新版 Lread ZIP 安装包" title="从 GitHub 下载最新版 Lread 插件（ZIP）"
+<button type="button" id="installHelp" aria-haspopup="dialog">安装说明</button>
+<a id="downloadPlugin" href="https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread.zip"
+   aria-label="下载插件，GitHub 最新版 Lread ZIP 安装包" title="下载最新版 Lread · Microsoft Edge 与 Ego Lite 通用（ZIP）"
    rel="noreferrer" referrerpolicy="no-referrer">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -7,3 +8,21 @@
   </svg>
   <span>下载<span class="pluginLabel">插件</span></span>
 </a>
+
+<template id="installGuide">
+  <div class="installSteps">
+    <p>电脑端 Microsoft Edge 和 Ego Lite 共用一个安装包。</p>
+    <ol>
+      <li>点「下载插件」，将 <code>Lread.zip</code> 解压到长期保留的文件夹。</li>
+      <li>在浏览器地址栏打开对应的扩展管理页。
+        <dl>
+          <div><dt>Microsoft Edge</dt><dd><code>edge://extensions/</code></dd></div>
+          <div><dt>Ego Lite</dt><dd><code>chrome://extensions/</code></dd></div>
+        </dl>
+      </li>
+      <li>开启「开发人员模式」或「开发者模式」，点「加载解压缩」或「加载未打包的扩展程序」，选中包含 <code>manifest.json</code> 的文件夹。</li>
+      <li>刷新普通网页，双击 <strong lang="en">flange</strong> 即可试用本地查词。</li>
+    </ol>
+    <p class="subtle">词表、学习进度和密钥按浏览器分别保存。换浏览器后，在线翻译与朗读需在插件中重新配置。</p>
+  </div>
+</template>

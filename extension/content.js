@@ -533,9 +533,12 @@ function setupLreadSelection(){
   },true);
   window.addEventListener('keydown',e=>{
     if(!globalThis.location?.protocol?.startsWith('chrome-extension')&&e.isTrusted&&e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyQ'&&!e.repeat&&!editable(e.target)){
-      e.preventDefault();
       const id=token;
-      setTimeout(async()=>{if(!boxing&&id===token&&await ask('allowBox').catch(()=>false))boxMode()},90);
+      // Let Edge deliver the registered command first. Don't consume reassigned keys.
+      setTimeout(async()=>{
+        if(boxing||id!==token)return;
+        if(await ask('allowBox').catch(()=>false)&&!boxing&&id===token&&!document.hidden)boxMode();
+      },90);
     }
     if(e.key==='Escape'||e.shiftKey&&/^(Arrow|Home|End)/.test(e.key))cancelSelection();
     if(e.key==='Escape'&&host){if(boxing){e.preventDefault();e.stopPropagation()}close()}

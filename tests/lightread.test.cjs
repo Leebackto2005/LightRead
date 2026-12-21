@@ -884,3 +884,42 @@ test('The rising ASCII strip covers tall results, draws again only on growth and
   assert.match(art.style,/prefers-reduced-motion/);
   stop();assert.equal(attached,0);
 });
+
+test('Edge and Ego Lite open the correct browser settings without extra permissions',async()=>{
+  for(const [nav,scheme] of [
+    [{userAgentData:{brands:[{brand:'Microsoft Edge'}]}},'edge'],
+    [{userAgent:'Chrome/159.0 Edg/159.0'},'edge'],
+    [{userAgent:'Chrome/159.0'},'chrome'],
+    [undefined,'chrome']
+  ]){
+    const opened=[];
+    const elements=Object.fromEntries([...source('popup.html').matchAll(/ id="([^"]+)"/g)].map(([,id])=>
+      [id,{setAttribute:noop,hidden:id==='book'||id==='answer'}]));
+    const cx={...env(),navigator:nav,createLightReadPlayer:()=>({stop:noop}),
+      vault:{has:async()=>false,speech:{has:async()=>false}},window:{addEventListener:noop},
+      document:{getElementById:id=>elements[id]},
+      chrome:{storage:{local:{get:async d=>d,getKeys:async()=>[]},onChanged:{addListener:noop}},
+        runtime:{id:'example'},tabs:{create:async({url})=>opened.push(url)},
+        commands:{getAll:async()=>[{name:'read-box',shortcut:'Ctrl+Shift+Q'}]}}};
+    vm.runInNewContext(['words.js','client.js','voice-config.js','popup.js'].map(source).join('\n'),cx);
+    await tick();
+    assert.equal(elements.keyLabel.textContent,'Ctrl+Shift+Q');
+    await elements.manageSite.onclick();await elements.setShortcut.onclick();
+    assert.deepEqual(opened,[scheme+'://extensions/?id=example',scheme+'://extensions/shortcuts']);
+    cx.chrome.tabs.create=async()=>{throw Error('blocked')};
+    await elements.setShortcut.onclick();
+    assert.ok(elements.message.textContent.includes(scheme+'://extensions/shortcuts'));
+  }
+});
+test('Alt+Q fallback respects the assigned shortcut and the extension switch',async()=>{
+  const m=mock(),ask=()=>new Promise(resolve=>m.events.at(-1)({to:'worker',op:'allowBox'},fixture,resolve));
+  for(const shortcut of ['Alt+Q','Ctrl+Shift+U','']){
+    m.cx.chrome.commands.getAll=async()=>[{name:'read-box',shortcut}];
+    assert.equal(await ask(),shortcut==='Alt+Q');
+  }
+  m.cx.chrome.commands.getAll=async()=>{throw Error('not available')};
+  assert.equal(await ask(),false);
+  m.prefs.enabled=false;m.cx.chrome.commands.getAll=async()=>[{name:'read-box',shortcut:'Alt+Q'}];
+  assert.equal(await ask(),false);
+  assert.equal(m.calls.length,0);
+});

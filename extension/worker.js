@@ -310,7 +310,7 @@ async function capture(tab,box,local){
     if(out.confidence<48)return err('文字不够清晰，放大页面后重新框选。识别结果未发送。');
     return {text:out.text};
   }catch(e){
-    if(/activeTab|all_urls|permission/i.test(e.message))return err('请先点击Lread图标，再点「框选翻译」授予当前标签页截图权限。');
+    if(/activeTab|all_urls|permission/i.test(e.message))return err('请先点击Lread图标，再点「图片框选」授予当前标签页截图权限。');
     return err('本机识别未完成，请用Lread图标再次启动框选。');
   }finally{capturing=false}
 }
@@ -383,7 +383,12 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
       return pronunciation(msg.word.toLowerCase());
     if(msg.op==='study'&&reading)return result(msg.value,true,{auto:true});
     if(msg.op==='bookmark'&&reading)return bookmark(msg.word,msg.add===true);
-    if(msg.op==='allowBox'&&web)return (await settings()).enabled;
+    if(msg.op==='allowBox'&&web){
+      if(!(await settings()).enabled)return false;
+      // Only run the page fallback when Alt+Q is still assigned to Lread.
+      const commands=await chrome.commands.getAll().catch(()=>null);
+      return commands?.find(c=>c.name==='read-box')?.shortcut==='Alt+Q';
+    }
     if(msg.op==='prepareOCR'&&web){
       if(!(await settings()).enabled||!await checkTab(sender.tab))return false;
       await ensureOffscreen();

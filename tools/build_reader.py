@@ -43,10 +43,12 @@ def build():
     data['reader.js']=js.encode()
     # The public site has a download link in place of the extension-only composer.
     download=(BASE/'site/download.html').read_text(encoding='utf-8').strip()
-    assert 'href="https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread-EgoLite.zip"' in download
+    assert 'href="https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread.zip"' in download
     page,changed=re.subn(r'<button id="create" hidden>.*?</button>',lambda _:download,page)
     assert changed==1 and page.count('id="openLocal"')==1
     page=page.replace('id="openLocal"','id="openLocal" aria-label="我的词表" title="我的词表"')
+    page=page.replace('<button id="about">','<button id="installMobile" aria-haspopup="dialog">安装说明</button><button id="about">')
+    assert all(page.count(f'id="{x}"')==1 for x in ('installHelp','installMobile','installGuide','downloadPlugin'))
     data['reader.css']+=b'\n'+(BASE/'site/download.css').read_bytes()
     data['index.html']=page.encode()
     for name,raw in data.items():

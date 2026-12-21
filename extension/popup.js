@@ -25,6 +25,19 @@ $('options').onclick=async()=>{
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&changes.speechProfile){preview.stop();showVoice()}
 });
+// Edge and Ego Lite share the extension APIs, but expose different settings URLs.
+function extensionSettings(nav=globalThis.navigator){
+  const isEdge=nav?.userAgentData?.brands?.some(b=>b.brand==='Microsoft Edge')||
+    /\bEdg\/\d+/i.test(nav?.userAgent||'');
+  return (isEdge?'edge':'chrome')+'://extensions/';
+}
+async function openSettings(shortcuts){
+  const url=extensionSettings()+(shortcuts?'shortcuts':'?id='+chrome.runtime.id);
+  try{await chrome.tabs.create({url})}
+  catch{say('请在地址栏打开 '+url)}
+}
+$('manageSite').onclick=()=>openSettings(false);
+$('setShortcut').onclick=()=>openSettings(true);
 // Diagnose missing content scripts without requesting any additional access.
 // A connectivity check sends no text or URL to the service.
 async function checkAccess(){
@@ -39,7 +52,6 @@ async function checkAccess(){
   $('accessText').textContent=all===false
     ?'此页还未连接。要在每个普通网页直接划词，请检查网站访问是否为「在所有网站上」，然后刷新网页。'
     :'此页还未连接。升级后请刷新原网页，浏览器内置页面不支持划词。';
-  $('manageSite').onclick=()=>chrome.tabs.create({url:'chrome://extensions/?id='+chrome.runtime.id});
   $('access').hidden=false;
 }
 // Pasting and typing do not query anything. Only an explicit submit
@@ -237,7 +249,9 @@ $('capture').onclick=async()=>{if(await ask('start'))window.close();else say('�
   update();
   if(prefs.enabled)checkAccess().catch(()=>{});
   if($('book').hidden)entries(true);
-  const [hasKey,commands]=await Promise.all([keyLabel(),chrome.commands.getAll(),speechLabel(),showVoice()]);
+  const [hasKey,commands]=await Promise.all([keyLabel(),chrome.commands.getAll().catch(()=>[]),speechLabel(),showVoice()]);
   if(!hasKey)$('config').open=true;
-  $('keyLabel').textContent=commands.find(c=>c.name==='read-box')?.shortcut||'拖动选区';
+  const shortcut=commands.find(c=>c.name==='read-box')?.shortcut;
+  $('keyLabel').textContent=shortcut||'未绑定';
+  $('setShortcut').textContent=shortcut?'更改快捷键':'设置快捷键';
 })();

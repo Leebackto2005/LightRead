@@ -127,7 +127,7 @@ def main():
     version, data = entries()
     folder = ROOT / "dist"
     folder.mkdir(exist_ok=True)
-    dest = folder / f"Lread-EgoLite-{version}.zip"
+    dest = folder / f"Lread-{version}.zip"
     with ZipFile(dest, "w") as z:
         for name, raw in sorted(data.items()):
             info = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
@@ -142,11 +142,13 @@ def main():
     # GitHub's /releases/latest/download/ URL needs the same filename on every release.
     payload = dest.read_bytes()
     digest = hashlib.sha256(payload).hexdigest()
-    stable = folder / "Lread-EgoLite.zip"
-    require(not stable.is_symlink(), "Unexpected link for website download")
-    stable.write_bytes(payload)
-    require(stable.read_bytes() == payload, "Website download differs from versioned archive")
-    sums = "".join(f"{digest}  {file.name}\n" for file in (dest, stable))
+    # Preserve existing bookmarks to the former Ego Lite-specific filename.
+    downloads = [folder / "Lread.zip", folder / "Lread-EgoLite.zip"]
+    for target in downloads:
+        require(not target.is_symlink(), "Unexpected link for website download")
+        target.write_bytes(payload)
+        require(target.read_bytes() == payload, "Website download differs from versioned archive")
+    sums = "".join(f"{digest}  {file.name}\n" for file in [dest, *downloads])
     (folder / "SHA256SUMS.txt").write_bytes(sums.encode("ascii"))
     print(f"Verified {len(data)} files, {dest.stat().st_size:,} bytes, SHA-256 {digest}")
 

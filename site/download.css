@@ -49,3 +49,26 @@
   #bar {padding-inline:9px}
   #review #due {font-size:11px}
 }
+
+#installHelp {font-size:13px;padding:0 8px;white-space:nowrap}
+#installMobile {display:none}
+.installSteps {color:var(--ink);line-height:1.75}
+.installSteps ol {padding-left:1.4em;margin:14px 0}
+.installSteps li {padding-left:4px;margin:9px 0}
+.installSteps li::marker {color:var(--violet);font-family:var(--mono)}
+.installSteps dl {background:var(--tray);border-radius:10px;margin:9px 0;padding:8px 12px}
+.installSteps dl div {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0 8px;padding:3px 0}
+.installSteps dd {margin:0}
+.installSteps code {font:13px/1.6 var(--mono);color:var(--lav);user-select:all}
+#modalBody .installLink {padding:9px;border-radius:9px;background:var(--lav);color:#191225;font-weight:650;text-align:center;text-decoration:none}
+#modalBody .installLink:hover {background:#e6daff}
+@media(max-width:1050px) {
+  #installHelp {display:none}
+  #installMobile {display:inline-flex;color:var(--lav)}
+  footer {flex-wrap:wrap}
+  #credit {margin-right:auto}
+}
+@media(max-width:390px) {
+  footer {justify-content:flex-start;column-gap:18px}
+  #credit {flex-basis:100%}
+}

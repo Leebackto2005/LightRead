@@ -29,3 +29,5 @@
 nav{gap:0;justify-content:space-between}
 #studyTab{color:#6441a6;font-weight:650}
 #studyTab:hover{color:#492882;border-color:#9e80d6}
+.shortcutRow{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#setShortcut{white-space:nowrap;font-size:12px}

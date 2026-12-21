@@ -424,6 +424,16 @@
     modal('关于 Lread',box);
   }
   $('about').onclick=about;
+  if(!installed&&!offline&&$('installGuide')){
+    const showInstall=()=>{
+      const download=$('downloadPlugin').cloneNode(false);
+      download.removeAttribute('id');download.className='installLink';
+      download.textContent='下载插件 · Edge / Ego Lite';
+      modal('安装 Lread',$('installGuide').content.cloneNode(true),download);
+    };
+    $('installHelp').onclick=showInstall;
+    $('installMobile').onclick=showInstall;
+  }
   $('setShelf').onclick=()=>{
     if(!mySet.length&&!created.length)return about();
     const list=node('div','shelves');
@@ -531,7 +541,7 @@
     $('openLocal').onclick=()=>{
       // Only a trusted toolbar click handled by the installed content script can open the local reader.
       if(document.documentElement.dataset.lreadLinked==='1')return;
-      modal('我的词表',node('p','subtle','在已关联词书的 Ego Lite 浏览器中打开 Lread，就能直接读自己的文章。当前浏览器还可以从本机导入词表，查看哪些单词出现在公开文章中。'),
+      modal('我的词表',node('p','subtle','在 Microsoft Edge 或 Ego Lite 中安装 Lread，可在插件内导入词书、保存进度。也可以先在本页导入词表，查看单词在公开文章中的用法。'),
         btn('打开考研词书',()=>exam.open(),'solid'));
     };
   }
