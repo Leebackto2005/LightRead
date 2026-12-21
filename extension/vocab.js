@@ -10,20 +10,34 @@ async function bookmark(w,add){
   }else await chrome.storage.local.remove(id);
   return add;
 }
-const ipas={};
-async function pronunciation(word){
-  async function accent(name){
-    if(!ipas[name])ipas[name]=fetch(chrome.runtime.getURL('licenses/ipa-en_'+name+'.txt'))
-      .then(r=>r.text()).then(t=>new Map(t.split(/\r?\n/).map(line=>line.split('\t')))).catch(()=>new Map());
-    return (await ipas[name]).get(word)?.split(',')[0]?.replace(/\//g,'')||'';
-  }
-  return Promise.all([accent('UK'),accent('US')]);
+// A successful query needs only one local bucket for both accents.
+const ipaBuckets=new Map(),recentIPA=new Map();
+function ipaId(word){
+  let bucket=0;
+  for(let i=0;i<word.length;i++)bucket=(bucket*31+word.charCodeAt(i))&63;
+  return bucket.toString(16).padStart(2,'0');
 }
-async function wordCard(word){
-  const item=await dictionary(word);
+async function pronunciation(word){
+  if(!/^[a-z'-]{1,65}$/.test(word))return ['',''];
+  if(recentIPA.has(word))return recentIPA.get(word);
+  const id=ipaId(word);
+  const table=await localTable(ipaBuckets,'ipa/'+id+'.tsv',16);
+  if(!table)return ['',''];
+  const token=word+'\t';
+  const offset=table.startsWith(token)?0:table.indexOf('\n'+token)+1;
+  const pair=offset||table.startsWith(token)
+    ?table.slice(offset+token.length,table.indexOf('\n',offset)).split('\t'):['',''];
+  if(recentIPA.size>=256)recentIPA.delete(recentIPA.keys().next().value);
+  recentIPA.set(word,pair);
+  return pair;
+}
+async function wordCard(word,quick=false,pref){
+  const id=entryId(word),key=word.toLowerCase();
+  const [item,saved,ipa]=await Promise.all([
+    dictionary(word),pref||chrome.storage.local.get(id),quick?recentIPA.get(key):pronunciation(key)
+  ]);
   if(item.error)return item;
-  const id=entryId(word);
-  item.saved=!!(await chrome.storage.local.get(id))[id];
-  [item.uk,item.us]=await pronunciation(word.toLowerCase());
+  item.saved=!!saved[id];
+  if(ipa)[item.uk,item.us]=ipa;
   return item;
 }

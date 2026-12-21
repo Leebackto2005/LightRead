@@ -8,4 +8,24 @@
 #listen[data-busy=true]{background:#147d6e;color:#fff}
 #speechConfig{margin-top:0}#speechConfig .links span{color:#73807c;font-size:11px}
 #message:not(:empty){position:sticky;bottom:0;border:1px solid #d2e9e4}
-#home .hint:last-child{font-size:11.5px;margin:9px 0 2px}details[open] summary{color:#137964}
+#home .hint:last-child{font-size:11.5px;margin:9px 0 2px}details[open] summary{color:#137964}.selectedVoice{min-width:0}.selectedVoice strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glyph,#listen{flex-shrink:0}
+#options{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 0 10px;margin-top:-7px;font-size:13px;font-weight:600}
+#moreWords{width:100%;padding:10px 0;font-size:13px}#moreWords[hidden]{display:none}
+#access{padding:9px 11px;margin:8px 0;background:#fff5df;color:#754507;border-radius:9px;font-size:12px;line-height:1.6}
+#access[hidden]{display:none}
+#manageSite{color:#14695e;display:inline;padding:0;text-decoration:underline;font-size:12px}
+#lookupForm{display:flex;gap:7px;padding-bottom:9px}
+#query{font:14px "Segoe UI","Microsoft YaHei",sans-serif;min-width:0;flex:1;border:1px solid #d0ddd9;border-radius:8px;padding:9px 10px;color:#183932}
+#query:focus{outline:2px solid #d2f3e9;border-color:#15957f}
+#lookup{width:59px;flex:none;border-radius:8px;background:#13846f;color:white;font-weight:600}
+#answer{background:#f2f9f6;padding:8px 12px 11px;border-radius:9px;margin-bottom:10px}
+#answerTitle{font-size:13px;color:#0e7360;overflow-wrap:anywhere}
+#dismissResult{font-size:19px;line-height:1;padding:3px}
+#definition{font-size:14px;line-height:1.6;white-space:pre-wrap;max-height:185px;overflow:auto;overflow-wrap:anywhere;user-select:text}
+#capture{background:#edf7f4;color:#137964;height:34px;font-weight:500}
+#capture kbd{background:#d7ede7}
+
+nav{gap:0;justify-content:space-between}
+#studyTab{color:#6441a6;font-weight:650}
+#studyTab:hover{color:#492882;border-color:#9e80d6}

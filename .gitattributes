@@ -1,6 +1,7 @@
 # Keep vendored distributions byte-identical to the verified extension.
 * -text
 extension/dict/** linguist-generated=true
+extension/ipa/** linguist-generated=true -diff
 extension/ocr/** linguist-vendored=true
 extension/licenses/** linguist-vendored=true
 *.png binary

@@ -10,13 +10,13 @@ const createLightReadPlayer=()=>{
     try{old.port.disconnect()}catch{}
     if(!silent)old.render('idle');
   }
-  function toggle(key,text,lang,render){
+  function toggle(key,text,lang,render,profile){
     const same=current?.key===key;
     stop();
     if(same)return;
     let port;
     try{port=chrome.runtime.connect({name:'lightread-speech-v1'})}
-    catch{return render('error','轻译已更新，请刷新当前网页。')}
+    catch{return render('error','Lread已更新，请刷新当前网页。')}
     const job={port,key,render,state:'loading'};
     current=job;
     render('loading');
@@ -34,7 +34,7 @@ const createLightReadPlayer=()=>{
       void chrome.runtime.lastError;
       if(current===job)handle({state:'error',error:'朗读连接已断开，请重试。'});
     });
-    try{port.postMessage({op:'play',text,lang})}
+    try{port.postMessage({op:'play',text,lang,profile})}
     catch{handle({state:'error',error:'朗读启动失败，请重试。'})}
   }
   return {toggle,stop,state:key=>current?.key===key?current.state:'idle'};

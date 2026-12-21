@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语音设置与 API 用量 · Lread</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<header><div class="wrap top">
+  <img src="icons/48.png" width="32" height="32" alt=""><strong>Lread</strong>
+  <span class="divider"></span><span>浏览器扩展</span>
+  <button id="jump" type="button">查看 API 用量 <span aria-hidden="true">↓</span></button>
+</div></header>
+<main class="wrap">
+  <div class="heading">
+    <h1>朗读设置</h1>
+    <span id="status" role="status">读取中…</span>
+  </div>
+  <section class="panel" aria-label="MiniMax 朗读设置">
+    <div class="config">
+      <div class="source">
+        <div class="field"><label for="model">语音模型</label><span id="price"></span></div>
+        <select id="model"></select>
+        <div class="field"><label for="choose">MiniMax 音色</label>
+          <button id="sync" type="button" title="从 MiniMax 获取当前账户可用的系统音色">同步系统音色</button>
+        </div>
+        <div id="picker">
+          <button type="button" id="choose" aria-controls="menu" aria-expanded="false">
+            <span id="chosen"></span><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+          </button>
+          <div id="menu" hidden>
+            <input type="search" id="search" aria-label="搜索音色" placeholder="输入音色名或 Voice ID" autocomplete="off" spellcheck="false">
+            <div id="choices" aria-label="可选音色"></div>
+            <button id="manual" type="button">手动输入 Voice ID</button>
+          </div>
+        </div>
+        <div id="custom" hidden>
+          <input type="text" id="voiceId" aria-label="自定义音色 ID" placeholder="填入已获授权的 Voice ID" autocomplete="off" maxlength="160" spellcheck="false">
+          <small>首次使用复刻或设计音色，平台可能另收 ¥9.90。试听也会调用合成接口。</small>
+        </div>
+        <div class="subline"><span id="catalog"></span><a href="https://www.minimax.cn/audio/voices" target="_blank" rel="noreferrer">音色库 ↗</a></div>
+      </div>
+      <div class="tuning">
+        <div class="control">
+          <label for="speed">语速</label>
+          <input type="range" id="speed" min="0.5" max="2" step="0.01" value="1">
+          <input type="number" aria-label="语速数值" id="speedValue" min="0.5" max="2" step="0.01" value="1">
+        </div>
+        <div class="control">
+          <label for="vol">音量</label>
+          <input type="range" id="vol" min="0.01" max="10" step="0.01" value="1">
+          <input type="number" aria-label="音量数值" id="volValue" min="0.01" max="10" step="0.01" value="1">
+        </div>
+        <div class="control">
+          <label for="pitch">音高</label>
+          <input type="range" id="pitch" min="-12" max="12" step="1" value="0">
+          <input type="number" aria-label="音高数值" id="pitchValue" min="-12" max="12" step="1" value="0">
+        </div>
+        <p id="tip"></p>
+      </div>
+    </div>
+    <div class="sample">
+      <button id="play" type="button" aria-label="试听" disabled>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1.5-.87l13 8a1 1 0 0 1 0 1.74l-13 8A1 1 0 0 1 6 20Z"/><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      </button>
+      <div class="sampleText"><strong id="playLabel">试听</strong><span id="sentence"></span></div>
+      <div class="segment" aria-label="试听语言">
+        <button id="zh" aria-pressed="true">中文</button><button id="en" aria-pressed="false">英文</button>
+      </div>
+    </div>
+    <div class="foot">
+      <span role="status" id="notice"></span>
+      <button id="reset" type="button">恢复默认</button>
+      <button id="save" type="button" disabled>保存设置</button>
+    </div>
+  </section>
+  <div class="heading usageTitle">
+    <h2 id="stats" tabindex="-1">API 用量</h2>
+    <div class="segment" id="period" aria-label="统计时段">
+      <button data-period="today" aria-pressed="true">今天</button><button data-period="week">近 7 天</button><button data-period="month">本月</button><button data-period="all">累计</button>
+    </div>
+  </div>
+  <section class="panel usage" aria-label="本机 API 用量">
+    <div class="metrics">
+      <div><span>调用次数</span><strong id="requests">—</strong></div>
+      <div><span>预估费用（元）</span><strong id="cost">—</strong></div>
+      <div><span>本地缓存命中</span><strong id="cached">—</strong></div>
+      <div><span>失败或取消</span><strong id="failed">—</strong></div>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>功能 / 模型</th><th>调用</th><th>失败或取消</th><th>用量</th><th>预估费用</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="unknown" hidden></p>
+    <div class="description">按北京时间统计本机自升级起的请求，含试听。结果陆续更新，实际扣款以平台账单为准。</div>
+    <details id="timing">
+      <summary>响应速度 <span id="timingCount"></span></summary>
+      <div class="tablebox" id="timingTable" hidden>
+        <table>
+          <thead><tr><th>功能 / 模型</th><th>成功样本</th><th>平均首段</th><th>平均完成</th></tr></thead>
+          <tbody id="timingRows"></tbody>
+        </table>
+      </div>
+      <p id="timingEmpty">这个时段还没有可用记录。成功翻译、标注或朗读后会自动更新。</p>
+      <p>首段从发出请求算到收到第一段译文、首个与原文对齐的成分或首个音频片段。完成指收到并处理完整结果，不含网页绘制和朗读播放时间。仅统计 1.4.0 起成功的联网请求，缓存命中和音色查询除外。短句整段返回时，两项可能相同。</p>
+    </details>
+    <details><summary>统计口径与计费规则</summary>
+      <p>翻译和句子标注分别请求 DeepSeek。仅在联网请求结束后记一次，音色查询按返回页数统计。离线查词、截图识别和本地缓存命中均不产生 API 调用。统计只存每日用量，不记录原文、音频或密钥。</p>
+      <p><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer">DeepSeek Flash ↗</a> 按接口返回的 Token 数计算。高峰每百万输入命中缓存 ¥0.04、未命中 ¥2、输出 ¥8，空闲时段半价。高峰按北京时间周一至周五 09:00–12:00、14:00–18:00 估算，周末和已收录的 2026、2027 年节假日按空闲价。</p>
+      <p><a href="https://platform.minimax.cn/docs/pricing/overview" target="_blank" rel="noreferrer">MiniMax ↗</a> 按接口返回的计费字符数估算。每万字符 Turbo ¥2、HD ¥3.50。音色查询只计次数。音色首次使用费、套餐、折扣及后续调价均未计入。</p>
+    </details>
+  </section>
+</main>
+<script src="voice-config.js"></script><script src="usage.js"></script>
+<script src="speech-ui.js"></script><script src="options.js"></script>
+</body>
+</html>

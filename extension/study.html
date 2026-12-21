@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Lread 词文串学，每篇用八个英文词，读懂一件有趣的小事。点词看释义，逐段对照，读完填空。">
+<title>Lread · 词文串学</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="reader.css">
+<script defer src="study-core.js"></script>
+<script defer src="reader-data.js"></script>
+<script defer src="reader-art.js"></script>
+<script defer src="exam.js"></script>
+<script defer src="exam-ui.js"></script>
+<!-- local:start -->
+<script defer src="words.js"></script>
+<script defer src="client.js"></script>
+<script defer src="speech-ui.js"></script>
+<script defer src="selection-art.js"></script>
+<script defer src="content.js"></script>
+<!-- local:end -->
+<script defer src="reader.js"></script>
+</head>
+<body>
+<a href="#story" class="skip">跳至正文</a>
+<header id="bar">
+  <button id="hamburger" class="sq" aria-controls="index" aria-expanded="false" aria-label="打开目录" data-icon="menu"></button>
+  <button class="brand" id="brand" aria-label="Lread，返回本辑第一篇"><span id="brandArt" aria-hidden="true"></span><span class="sr">Lread</span></button>
+  <span class="barcut" aria-hidden="true">/</span><strong class="brandSub">词文串学</strong>
+  <nav aria-label="阅读工具">
+    <button id="library" class="navOn"><span data-icon="book"></span>阅读</button>
+    <button id="examOpen" aria-label="考研词书"><span data-icon="bookmark"></span><span><span class="examLead">考研</span>词书</span></button>
+    <button id="review"><span data-icon="cards"></span>复习<span id="due" hidden></span></button>
+  </nav>
+  <div class="barRight">
+    <button id="type" class="sq" aria-label="阅读偏好" title="阅读偏好" data-icon="tune"></button>
+    <button id="openLocal"><span data-icon="plug"></span><span id="localLabel">我的词表</span><span data-icon="out"></span></button>
+    <button id="create" hidden><span data-icon="plus"></span>新串文</button>
+  </div>
+</header>
+<div id="shade" hidden></div>
+<div id="layout">
+  <aside id="index" aria-label="篇目目录">
+    <div class="issue"><span data-icon="grid"></span><strong id="edition">公开选读</strong><span id="editionCount" class="code"></span><button class="sq" id="closeIndex" aria-label="收起目录" data-icon="close"></button></div>
+    <div id="examBadge" hidden></div>
+    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="搜文章、单词或释义" autocomplete="off" aria-label="搜文章、单词或释义"><kbd>/</kbd></label>
+    <div id="filters" aria-label="按主题筛选"></div>
+    <div class="issueLabel"><span class="code">CONTENTS</span><span id="resultCount"></span></div>
+    <div id="chapters"></div>
+    <div id="shelf">
+      <div><span id="shelfTitle">阅读进度</span><span class="code" id="shelfRatio"></span></div>
+      <progress id="shelfMeter" aria-label="本辑已读"></progress>
+      <button id="setShelf"><span data-icon="disc"></span><span id="shelfName">选读说明</span><span data-icon="right"></span></button>
+    </div>
+  </aside>
+  <main id="main">
+    <div id="hero">
+      <div class="plot" aria-hidden="true"><canvas id="plate"></canvas></div>
+      <div class="meta code"><span id="artType"></span><span id="issueNo"></span></div>
+      <h1 id="title" lang="en"></h1>
+      <div id="subtitle"></div>
+      <button id="replay" class="sq" data-icon="loop" aria-label="重播标题动画" title="重播标题动画"></button>
+    </div>
+    <div id="tools">
+      <div class="seg" role="group" aria-label="阅读模式">
+        <button data-mode="en" aria-pressed="true"><span data-icon="eye"></span>原文</button>
+        <button data-mode="dual" aria-pressed="false"><span data-icon="translate"></span>双语</button>
+        <button data-mode="test" aria-pressed="false"><span data-icon="pen"></span>填空</button>
+      </div>
+      <div id="metrics" class="code"></div>
+      <button class="sq" id="distraction" title="专注阅读" aria-label="切换专注阅读" aria-pressed="false" data-icon="expand"></button>
+    </div>
+    <article id="story" tabindex="-1" aria-labelledby="title"></article>
+    <div id="practice" hidden></div>
+    <section id="further">
+      <div class="promptLabel"><span data-icon="compass"></span>再想一步</div>
+      <p id="question"></p>
+      <a id="source" target="_blank" rel="noopener noreferrer"></a>
+    </section>
+    <div id="paging">
+      <button id="prev"><span data-icon="left"></span>上一篇</button>
+      <button id="read"><span data-icon="check"></span><span>标为已读</span></button>
+      <button id="next">下一篇<span data-icon="right"></span></button>
+    </div>
+    <footer><span id="credit"></span><button id="about">关于 Lread</button></footer>
+  </main>
+  <aside id="side" aria-label="本篇词汇">
+    <section id="wordCard">
+      <div class="asideTitle"><span data-icon="bookmark"></span><h2>本篇单词</h2><span class="code" id="wordCount"></span></div>
+      <div id="wordList"></div>
+      <button id="quiz"><span data-icon="pen"></span>填空自测<span data-icon="right"></span></button>
+    </section>
+    <section id="focusCard">
+      <div class="focusHead"><span class="code">IN CONTEXT</span><button id="mobileClose" class="sq" aria-label="收起释义" data-icon="close"></button></div>
+      <div id="focusBody" aria-live="polite"></div>
+      <div class="grade"><button id="again"><span data-icon="loop"></span>再练</button><button id="known"><span data-icon="check"></span>掌握</button></div>
+    </section>
+  </aside>
+</div>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalTop"><h2 id="modalTitle"></h2><button class="sq" id="dismiss" aria-label="关闭" data-icon="close"></button></div><div id="modalBody"></div></dialog>
+<div id="status" role="status"></div>
+<noscript>请启用 JavaScript 以使用 Lread 的阅读与填空功能。</noscript>
+</body>
+</html>

@@ -3,6 +3,90 @@ const say=s=>$('message').textContent=s;
 const ask=op=>chrome.runtime.sendMessage({to:'worker',op});
 const preview=createLightReadPlayer();
 let configured=false;
+let voice=VoiceConfig.defaults;
+async function showVoice(){
+  voice=await VoiceConfig.load();
+  $('voiceName').textContent=voice.voiceName;
+  $('voiceName').title=voice.voiceId;
+  $('voiceModel').textContent='MiniMax · '+voice.model;
+  $('listen').setAttribute('aria-label','试听'+voice.voiceName);
+  update();
+}
+$('studyTab').onclick=async()=>{
+  preview.stop();
+  try{await chrome.tabs.create({url:chrome.runtime.getURL('study.html')})}
+  catch{say('阅读页未能打开，请重新加载 Lread。')}
+};
+$('options').onclick=async()=>{
+  preview.stop();
+  try{await chrome.runtime.openOptionsPage()}
+  catch{await chrome.tabs.create({url:chrome.runtime.getURL('options.html')})}
+};
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.speechProfile){preview.stop();showVoice()}
+});
+// Diagnose missing content scripts without requesting any additional access.
+// A connectivity check sends no text or URL to the service.
+async function checkAccess(){
+  if(!chrome.tabs?.query||!chrome.permissions?.contains)return;
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id||tab.url&&!/^https?:/.test(tab.url))return;
+  const [all,connected]=await Promise.all([
+    chrome.permissions.contains({origins:['http://*/*','https://*/*']}).catch(()=>null),
+    chrome.tabs.sendMessage(tab.id,{op:'ping'},{frameId:0}).catch(()=>null)
+  ]);
+  if(connected?.version===chrome.runtime.getManifest().version)return;
+  $('accessText').textContent=all===false
+    ?'此页还未连接。要在每个普通网页直接划词，请检查网站访问是否为「在所有网站上」，然后刷新网页。'
+    :'此页还未连接。升级后请刷新原网页，浏览器内置页面不支持划词。';
+  $('manageSite').onclick=()=>chrome.tabs.create({url:'chrome://extensions/?id='+chrome.runtime.id});
+  $('access').hidden=false;
+}
+// Pasting and typing do not query anything. Only an explicit submit
+// sends a sentence. A manual lookup requests one translation, no annotation.
+const manual=createLightReadText();
+let lookupId=0;
+function dismiss(){
+  ++lookupId;manual.close();
+  $('answer').hidden=true;
+  $('definition').textContent=$('answerTitle').textContent='';
+  $('lookup').disabled=!$('enabled').checked;
+}
+$('dismissResult').onclick=dismiss;
+$('query').oninput=dismiss;
+$('query').onkeydown=e=>{if(e.key==='Escape')dismiss()};
+$('lookupForm').onsubmit=async e=>{
+  e.preventDefault();
+  const value=LRWords.clean($('query').value).trim().replace(/\s+/g,' ');
+  if(!value||!$('enabled').checked||$('lookup').disabled)return;
+  dismiss();const id=lookupId;
+  const display=(label,text)=>{
+    if(id!==lookupId)return;
+    $('answer').hidden=false;
+    $('answerTitle').textContent=label;
+    $('definition').textContent=text;
+    $('definition').scrollTop=0;
+  };
+  if(value.length>1200)return display('请缩短输入','一次最多查询 1200 个字符。');
+  const pair=LRWords.phrase(value);
+  if(pair)return display('本地搭配 · '+pair.phrase,pair.meaning);
+  const word=LRWords.single(value);
+  if(!word&&!$('online').checked)return display('在线翻译已关闭','可以查单词，翻译句子请先打开下方开关。');
+  $('lookup').disabled=true;
+  display(word?'本地词典':'DeepSeek',word?'查询中…':'翻译中…');
+  try{
+    const answer=await manual.read(value,false,false,text=>display('DeepSeek',text));
+    if(id!==lookupId)return;
+    if(answer?.hide){dismiss();return}
+    if(!answer?.answer)return display('未能完成查询',answer?.error||'请重试。');
+    if(answer.type==='word'){
+      const ipa=[answer.uk&&'英 /'+answer.uk+'/',answer.us&&'美 /'+answer.us+'/'].filter(Boolean).join('  ')||
+        (answer.phone?'/'+answer.phone+'/':'');
+      const extra=LRWords.example(answer.source);
+      display(answer.source,[ipa,answer.answer,extra&&'常见搭配 · '+extra.phrase+'\n'+extra.meaning].filter(Boolean).join('\n'));
+    }else display('中文翻译 · DeepSeek',answer.answer);
+  }finally{if(id===lookupId)$('lookup').disabled=false}
+};
 let words=[];
 async function keyLabel(){
   const yes=await vault.has();
@@ -13,43 +97,80 @@ async function keyLabel(){
 }
 function update(){
   $('state').textContent=$('enabled').checked?'划词即译':'已暂停';
-  $('capture').disabled=!$('enabled').checked;
+  $('capture').disabled=$('query').disabled=!$('enabled').checked;
+  if(!$('enabled').checked)dismiss();
+  else if($('answer').hidden)$('lookup').disabled=false;
   $('autoStudy').disabled=!$('online').checked;
   $('listen').disabled=!$('enabled').checked||!$('speech').checked||!configured;
   if($('listen').disabled)preview.stop();
-  $('listen').title=!configured?'请先保存 MiniMax 语音密钥':'试听温柔女教师';
+  $('listen').title=!configured?'请先保存 MiniMax 语音密钥':'试听'+voice.voiceName;
 }
-async function entries(){
-  const items=await chrome.storage.local.get(null);
-  words=Object.entries(items).filter(([k])=>k.startsWith('word:')).sort((a,b)=>b[1].at-a[1].at);
-  $('count').textContent=words.length;
-  $('list').replaceChildren();$('export').disabled=!words.length;
-  if(!words.length){$('list').textContent='在单词释义下方点「加入生词本」就能收藏。';return}
-  for(const [id,w] of words){
+let bookRevision=0,shown=0;
+function moreWords(){
+  const list=$('list');
+  const chunk=document.createDocumentFragment();
+  for(const [id,w] of words.slice(shown,shown+30)){
     const item=document.createElement('div'),head=document.createElement('div'),title=document.createElement('strong'),def=document.createElement('p'),del=document.createElement('button');
     item.className='item';head.className='word';title.textContent=w.word;def.textContent=w.meaning;del.className='remove';del.textContent='移除';
-    del.onclick=async()=>{await chrome.storage.local.remove(id);await entries()};
-    head.append(title,del);item.append(head,def);$('list').append(item);
+    del.onclick=async()=>{
+      del.disabled=true;
+      try{
+        await chrome.storage.local.remove(id);
+        if(!item.isConnected)return;
+        words=words.filter(([key])=>key!==id);
+        item.remove();shown--;
+        $('count').textContent=words.length;
+        if(!words.length||shown<10)drawWords();
+      }catch{del.disabled=false;say('移除失败，请重试。')}
+    };
+    head.append(title,del);item.append(head,def);chunk.append(item);
+    shown++;
+  }
+  list.append(chunk);
+  $('moreWords').hidden=shown>=words.length;
+}
+function drawWords(){
+  $('list').replaceChildren();shown=0;$('export').disabled=!words.length;
+  if(!words.length)$('list').textContent='在单词释义下方点「加入生词本」就能收藏。';
+  moreWords();
+}
+$('moreWords').onclick=moreWords;
+async function entries(countOnly=false){
+  const revision=++bookRevision;
+  const local=chrome.storage.local;
+  try{
+    const all=typeof local.getKeys==='function'?null:await local.get(null);
+    const ids=(all?Object.keys(all):await local.getKeys()).filter(k=>k.startsWith('word:'));
+    if(revision!==bookRevision)return;
+    $('count').textContent=ids.length;
+    if(countOnly)return;
+    const records=all||(ids.length?await local.get(ids):{});
+    if(revision!==bookRevision)return;
+    words=ids.filter(id=>records[id]).map(id=>[id,records[id]]).sort((a,b)=>b[1].at-a[1].at);
+    $('count').textContent=words.length;
+    drawWords();
+  }catch{
+    if(!countOnly&&revision===bookRevision)say('无法读取生词本，请重新打开Lread。');
   }
 }
 function tab(book){
-  preview.stop();
+  preview.stop();dismiss();
   $('book').hidden=!book;$('home').hidden=book;
   $('homeTab').classList.toggle('on',!book);$('wordsTab').classList.toggle('on',book);
-  say('');if(book)entries();
+  say('');if(book){$('export').disabled=true;entries()}
 }
 $('homeTab').onclick=()=>tab(false);$('wordsTab').onclick=()=>tab(true);
 $('export').onclick=()=>{
   const csv=v=>'"'+v.replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
   const s='\ufeff单词,释义\r\n'+words.map(([,w])=>[csv(w.word),csv(w.meaning)].join(',')).join('\r\n');
   const url=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.download='轻译生词本.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  const a=document.createElement('a');a.download='Lread生词本.csv';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
 };
 $('store').onclick=async()=>{
   try{
     await vault.set($('api').value.trim());$('api').value='';
     await ask('clear');await keyLabel();say('已保存在本机。可点击「测试翻译」验证。');
-  }catch{say('请检查密钥格式，或重新打开轻译再试。')}
+  }catch{say('请检查密钥格式，或重新打开Lread再试。')}
 };
 $('api').onkeydown=e=>{if(e.key==='Enter')$('store').click()};
 $('forget').onclick=async()=>{
@@ -57,8 +178,8 @@ $('forget').onclick=async()=>{
 };
 $('test').onclick=async()=>{
   $('test').disabled=true;say('正在验证翻译…');
-  try{await ask('clear');const r=await ask('test');say(r.answer||r.error||'请开启轻译和在线翻译。')}
-  catch{say('未能连接轻译服务。')}finally{$('test').disabled=false}
+  try{await ask('clear');const r=await ask('test');say(r.answer||r.error||'请开启Lread和在线翻译。')}
+  catch{say('未能连接Lread服务。')}finally{$('test').disabled=false}
 };
 async function speechLabel(){
   configured=await vault.speech.has();
@@ -73,7 +194,7 @@ $('listen').onclick=e=>{
   preview.toggle('preview','','zh',(state,error)=>{
     const title=state==='playing'?'停止':state==='loading'?'取消':'试听';
     $('listen').textContent=title;
-    $('listen').setAttribute('aria-label',title+'温柔女教师');
+    $('listen').setAttribute('aria-label',title+voice.voiceName);
     $('listen').dataset.busy=String(state==='playing'||state==='loading');
     if(error)say(error);
   });
@@ -94,7 +215,7 @@ $('forgetSpeech').onclick=async()=>{
   await vault.speech.clear();$('speechApi').value='';
   await ask('resetSpeech');await speechLabel();say('本机语音密钥已清除，翻译密钥保持不变。');
 };
-window.addEventListener('pagehide',()=>preview.stop(true));
+window.addEventListener('pagehide',()=>{manual.close();preview.stop(true)});
 $('capture').onclick=async()=>{if(await ask('start'))window.close();else say('请在普通网页上刷新一次，再试框选。')};
 (async()=>{
   const prefs=await chrome.storage.local.get({enabled:true,online:true,autoStudy:true,speech:true});
@@ -108,15 +229,15 @@ $('capture').onclick=async()=>{if(await ask('start'))window.close();else say('�
         say('下次划选时生效。');return;
       }
       if(!$(k).checked&&k!=='autoStudy'){
-        await ask('clear');
+        dismiss();await ask('clear');
         for(const tab of await chrome.tabs.query({}))chrome.tabs.sendMessage(tab.id,{op:'pause'}).catch(()=>{});
       }
     };
   }
   update();
-  $('config').open=!await keyLabel();
-  await speechLabel();
-  const cmd=(await chrome.commands.getAll()).find(c=>c.name==='read-box');
-  $('keyLabel').textContent=cmd?.shortcut||'拖动选区';
-  await entries();
+  if(prefs.enabled)checkAccess().catch(()=>{});
+  if($('book').hidden)entries(true);
+  const [hasKey,commands]=await Promise.all([keyLabel(),chrome.commands.getAll(),speechLabel(),showVoice()]);
+  if(!hasKey)$('config').open=true;
+  $('keyLabel').textContent=commands.find(c=>c.name==='read-box')?.shortcut||'拖动选区';
 })();

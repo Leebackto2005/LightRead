@@ -5,7 +5,7 @@
 | 组件 | 使用方式 | 声明与来源 |
 | --- | --- | --- |
 | ECDICT | 从 ecdict.csv 提取英文词头、音标、中文释义和词形，按词头分片为 JSON。当前有 399,200 条。 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT)，MIT，见 ECDICT.txt |
-| ipa-dict | 直接查阅原始美式与英式音标表 ipa-en_US.txt、ipa-en_UK.txt | [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict)，见 ipa-LICENSE 及 ipa-README.md 中的各项数据来源 |
+| ipa-dict | 保留原始音标表 ipa-en_US.txt、ipa-en_UK.txt。另按小写词头提取每种口音的首个读音，生成 64 份本地查询索引 | [open-dict-data/ipa-dict](https://github.com/open-dict-data/ipa-dict)，见 ipa-LICENSE 及 ipa-README.md 中的各项数据来源 |
 | 英式音标 | 随包附带可阅读的原始文本 | [ipacards](https://github.com/leoboiko/ipacards)，见 UK-GPL3.txt |
 | 美式音标 | 随包附带可阅读的原始文本 | [cmudict-ipa](https://github.com/lingz/cmudict-ipa)、[CMUdict](https://github.com/cmusphinx/cmudict)，见 US-cmudict-ipa.txt 和 US-cmudict.txt |
 | Tesseract.js 6.0.1 | 本地浏览器脚本与 worker | [naptha/tesseract.js](https://github.com/naptha/tesseract.js)，见 tesseract.js.md、tesseract.min.js.LICENSE.txt 和 worker.min.js.LICENSE.txt |

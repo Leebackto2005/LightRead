@@ -1,10 +1,19 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>轻译 · 划词与框选</title><link rel="stylesheet" href="popup.css"></head><body>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lread · 划词与框选</title><link rel="stylesheet" href="popup.css"></head><body>
 <main>
-<header><img src="icons/48.png" width="32" height="32" alt=""><h1>轻译</h1><span class="tag" id="state">划词翻译</span><input id="enabled" type="checkbox" role="switch" aria-label="启用轻译"></header>
-<nav><button class="on" id="homeTab">划词翻译</button><button id="wordsTab">生词本 <span id="count"></span></button></nav>
+<header><img src="icons/48.png" width="32" height="32" alt=""><h1>Lread</h1><span class="tag" id="state">划词翻译</span><input id="enabled" type="checkbox" role="switch" aria-label="启用Lread"></header>
+<nav><button class="on" id="homeTab">划词翻译</button><button id="wordsTab">生词本 <span id="count"></span></button><button type="button" id="studyTab" title="在新标签页打开词文串学">词文串学 ↗</button></nav>
 <section id="home">
-<button id="capture" class="primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M7 12h10"/></svg>框选翻译 <kbd id="keyLabel">Alt + Q</kbd></button>
-<p class="hint">划选英文即可查词或翻译，图片文字用框选。</p>
+<div id="access" role="status" hidden><span id="accessText"></span> <button type="button" id="manageSite">查看网站权限</button></div>
+<form id="lookupForm">
+  <input type="text" id="query" aria-label="输入或粘贴英文单词或句子" placeholder="输入或粘贴英文，按回车" autocomplete="off" spellcheck="false" autofocus>
+  <button type="submit" id="lookup">查询</button>
+</form>
+<div id="answer" hidden>
+  <div class="links"><strong id="answerTitle"></strong><button type="button" id="dismissResult" aria-label="关闭查询结果">×</button></div>
+  <div id="definition" role="status"></div>
+</div>
+<button id="capture" class="primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M7 12h10"/></svg>图片框选 <kbd id="keyLabel">Alt + Q</kbd></button>
+<p class="hint">网页划词直接查，图片才需要框选。</p>
 <div class="row"><label for="online">DeepSeek 句子翻译</label><input id="online" type="checkbox" role="switch"></div>
 <div class="row"><label for="autoStudy">自动标注句子成分</label><input id="autoStudy" type="checkbox" role="switch"></div>
 <details id="config" name="keys"><summary>DeepSeek 密钥 <span id="keyState"></span></summary>
@@ -15,20 +24,22 @@
 <div class="row"><label for="speech">点击朗读</label><input id="speech" type="checkbox" role="switch"></div>
 <div class="voicePreview">
 <div class="glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<div class="selectedVoice"><strong>温柔女教师</strong><small>MiniMax · speech-2.8-turbo</small></div>
-<button type="button" id="listen" aria-label="试听温柔女教师">试听</button>
+<div class="selectedVoice"><strong id="voiceName">朗读音色</strong><small id="voiceModel">MiniMax</small></div>
+<button type="button" id="listen" aria-label="试听当前音色">试听</button>
 </div>
+<button id="options" type="button">语音设置与 API 用量<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
 <details id="speechConfig" name="keys"><summary>MiniMax 语音密钥 <span id="speechKeyState"></span></summary>
 <div class="keys"><input id="speechApi" aria-label="MiniMax 语音密钥" placeholder="输入 MiniMax API 密钥" type="password" autocomplete="off" spellcheck="false"><button id="storeSpeech">保存</button></div>
-<div class="links"><span>仅用于 MiniMax 语音合成</span><button id="forgetSpeech">清除语音密钥</button></div>
+<div class="links"><span>用于合成语音和查询音色</span><button id="forgetSpeech">清除语音密钥</button></div>
 </details>
 </section>
-<p class="hint">查词和图片识别在本机完成。翻译和标注会将所选英文发给 DeepSeek。点击朗读才将对应文字发给 MiniMax。</p>
+<p class="hint">单词和图片识别留在本机。输入或选中的英文句子交给 DeepSeek 翻译。点「新串文」生成时会把所选词与主题发给 DeepSeek。点击朗读才将对应文字发给 MiniMax。</p>
 </section>
 <section id="book" hidden>
 <div class="links"><span>本机收藏</span><button id="export">导出 CSV</button></div>
 <div id="list"></div>
+<button type="button" id="moreWords" hidden>显示更多生词</button>
 </section>
 <div role="status" id="message"></div>
 </main>
-<script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>
+<script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>

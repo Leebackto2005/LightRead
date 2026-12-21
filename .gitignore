@@ -26,3 +26,16 @@ qa-*/
 *provision*.py
 *local_import*.py
 *setup*.py
+# Local reading data must stay outside the shareable package.
+/extension/exam.json
+/extension/edition.json
+/extension/daily.json
+# Private exports, local credentials and browser captures
+*.local.*
+*.p12
+*.token
+*.har
+*.crx
+*.db
+**/private/
+Lread-*-本机版.html
