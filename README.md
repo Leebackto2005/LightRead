@@ -2,7 +2,7 @@
 
 在 Ego Lite 的普通网页上选中英文，松开鼠标即可查词、看句子成分和中文翻译。图片中的英文可以按 **Alt + Q** 框选。朗读需要主动点击喇叭。
 
-[下载 Lread 1.6.0 安装包](https://github.com/Leebackto2005/LightRead/releases/download/v1.6.0/Lread-EgoLite-1.6.0.zip) · [SHA-256 校验文件](https://github.com/Leebackto2005/LightRead/releases/download/v1.6.0/SHA256SUMS.txt) · [在线阅读](https://wuliaoplus.fun/lightread/) · [使用指南](GUIDE.md) · [第三方组件](THIRD_PARTY.md)
+[下载最新版插件](https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread-EgoLite.zip) · [SHA-256 校验文件](https://github.com/Leebackto2005/LightRead/releases/latest/download/SHA256SUMS.txt) · [在线阅读](https://wuliaoplus.fun/lightread/) · [使用指南](GUIDE.md) · [第三方组件](THIRD_PARTY.md)
 
 安装包内含本地词典和六篇公开读物，可直接查词、阅读和练习。在线翻译、生成新文章和朗读需要在插件中配置自己的密钥。安装包不包含个人词书、学习进度或密钥。
 
@@ -26,7 +26,7 @@
 
 ## 三步安装
 
-1. 取得安装包 `Lread-EgoLite-<版本号>.zip`，解压到一个可以长期保留的文件夹。
+1. 在 [Lread 公开阅读页](https://wuliaoplus.fun/lightread/#public) 右上角点「下载插件」，将 `Lread-EgoLite.zip` 解压到一个可以长期保留的文件夹。若已进入本机读本，先点「公开选读」。
 2. 在 Ego Lite 地址栏打开 `chrome://extensions/`，开启开发者模式，点“加载未打包的扩展程序”，选中包含 `manifest.json` 的文件夹。使用源码时选仓库内的 `extension/`。
 3. 需要随时划词时，在插件详情里把网站访问设为“在所有网站上”，然后刷新之前打开的网页。点击工具栏中的 Lread 图标，按需填写各自的密钥。只用本地查词时，两个密钥都可以留空。
 
@@ -59,7 +59,9 @@ python tools/package.py
 python tools/build_reader.py
 ```
 
-其中 `tools/package.py` 构建扩展，`tools/build_reader.py` 仅生成可独立部署的公开阅读页。两者都从仓库中的 `extension/` 目录读取通用资源，请勿使用带有个人数据的安装目录构建。
+其中 `tools/package.py` 构建扩展，`tools/build_reader.py` 仅生成可独立部署的公开阅读页。两者都从仓库中的 `extension/` 目录读取通用资源。网站专用的下载按钮和样式位于 `site/`。请勿使用带有个人数据的安装目录构建。
+
+发布新版本时，先把 `dist/Lread-EgoLite-<版本号>.zip`、`dist/Lread-EgoLite.zip` 和 `dist/SHA256SUMS.txt` 一起上传到同一份 GitHub Release，确认两份 ZIP 的 SHA-256 相同后再设为最新版。网站的「下载插件」依赖固定文件名 `Lread-EgoLite.zip`，无需随版本修改链接。
 
 若更换了英美音标源文件，先运行 `python tools/package.py --build-ipa` 重新生成索引。打包程序会校验清单、资源、数据和敏感信息，在 `dist/` 下生成 ZIP 和 SHA-256 校验文件。代码中 `worker.js` 处理词典、DeepSeek 和截图调度，`tts.js` 对接 MiniMax，`audio.js` 在扩展的离屏页面中播放，`content.js` 显示卡片。`speech-ui.js` 负责弹窗、设置页、网页与后台的播放状态。`voice-config.js` 校验合成参数，`options.js` 管理设置页，`usage.js` 汇总用量。
 

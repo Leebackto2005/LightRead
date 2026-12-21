@@ -41,8 +41,13 @@ def build():
     js=js.replace("  /* ext:end */","").replace("  if(framed)window.parent.postMessage('lread-ready',owner);","")
     page=re.sub(r'<!-- local:start -->.*?<!-- local:end -->','',page,flags=re.S)
     data['reader.js']=js.encode()
-    page=re.sub(r'\s*<button id="create" hidden>.*?</button>', '',page)
-    assert 'id="openLocal"' in page
+    # The public site has a download link in place of the extension-only composer.
+    download=(BASE/'site/download.html').read_text(encoding='utf-8').strip()
+    assert 'href="https://github.com/Leebackto2005/LightRead/releases/latest/download/Lread-EgoLite.zip"' in download
+    page,changed=re.subn(r'<button id="create" hidden>.*?</button>',lambda _:download,page)
+    assert changed==1 and page.count('id="openLocal"')==1
+    page=page.replace('id="openLocal"','id="openLocal" aria-label="我的词表" title="我的词表"')
+    data['reader.css']+=b'\n'+(BASE/'site/download.css').read_bytes()
     data['index.html']=page.encode()
     for name,raw in data.items():
         if name.endswith('.png'): continue

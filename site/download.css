@@ -1,0 +1,51 @@
+/* Public website only. The installed reader keeps its own toolbar. */
+#downloadPlugin {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  height:38px;padding:0 14px;border-radius:9px;white-space:nowrap;
+  background:var(--lav);color:#191225;font-weight:650;line-height:1.35;
+  text-decoration:none;transition:background .16s,transform .16s;
+}
+#downloadPlugin:hover {background:#e6daff}
+#downloadPlugin:active {transform:translateY(1px)}
+#openLocal {background:var(--tray);color:var(--ink)}
+#openLocal:hover {background:var(--hover);color:var(--white)}
+@media(max-width:1080px) {
+  #downloadPlugin {padding:0 10px}
+}
+@media(max-width:725px) {
+  #openLocal [data-icon=out] {display:none}
+}
+@media(max-width:550px) {
+  #downloadPlugin {height:34px;padding:0 9px;gap:5px;font-size:13px}
+  #downloadPlugin svg {width:15px;height:15px}
+  #openLocal {height:34px;min-width:32px}
+}
+@media(min-width:551px) and (max-width:600px) {
+  #bar,.barRight {gap:6px}
+  #review [data-icon] {display:none}
+}
+@media(max-width:470px) {
+  #openLocal {width:32px;padding:0}
+  #openLocal [data-icon=plug] {display:inline-flex}
+  #localLabel {display:none}
+  #bar,.barRight {gap:5px}
+}
+@media(max-width:450px) {
+  #downloadPlugin {padding:0 7px}
+  #downloadPlugin svg {display:none}
+}
+@media(max-width:405px) {
+  #bar,.barRight {gap:3px}
+  #downloadPlugin {padding:0 6px;font-size:12px}
+  #review {gap:2px;padding:0 3px;white-space:nowrap}
+}
+@media(max-width:374px) {
+  #downloadPlugin .pluginLabel {display:none}
+}
+@media(max-width:365px) {
+  #openLocal,#type {width:28px;min-width:28px}
+}
+@media(max-width:328px) {
+  #bar {padding-inline:9px}
+  #review #due {font-size:11px}
+}

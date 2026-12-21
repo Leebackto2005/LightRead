@@ -139,8 +139,15 @@ def main():
         require(set(z.namelist()) == set(data), "Unexpected contents")
         for name, raw in data.items():
             require(z.read(name) == raw, name)
-    digest = hashlib.sha256(dest.read_bytes()).hexdigest()
-    (folder / "SHA256SUMS.txt").write_bytes(f"{digest}  {dest.name}\n".encode("ascii"))
+    # GitHub's /releases/latest/download/ URL needs the same filename on every release.
+    payload = dest.read_bytes()
+    digest = hashlib.sha256(payload).hexdigest()
+    stable = folder / "Lread-EgoLite.zip"
+    require(not stable.is_symlink(), "Unexpected link for website download")
+    stable.write_bytes(payload)
+    require(stable.read_bytes() == payload, "Website download differs from versioned archive")
+    sums = "".join(f"{digest}  {file.name}\n" for file in (dest, stable))
+    (folder / "SHA256SUMS.txt").write_bytes(sums.encode("ascii"))
     print(f"Verified {len(data)} files, {dest.stat().st_size:,} bytes, SHA-256 {digest}")
 
 
