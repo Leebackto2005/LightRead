@@ -28,7 +28,7 @@
 <header id="bar">
   <button id="hamburger" class="sq" aria-controls="index" aria-expanded="false" aria-label="打开目录" data-icon="menu"></button>
   <button class="brand" id="brand" aria-label="Lread，返回本辑第一篇"><span id="brandArt" aria-hidden="true"></span><span class="sr">Lread</span></button>
-  <span class="barcut" aria-hidden="true">/</span><strong class="brandSub">词文串学</strong>
+  <span class="barcut" aria-hidden="true"></span><strong class="brandSub">词文串学</strong>
   <nav aria-label="阅读工具">
     <button id="library" class="navOn"><span data-icon="book"></span>阅读</button>
     <button id="examOpen" aria-label="考研词书"><span data-icon="bookmark"></span><span><span class="examLead">考研</span>词书</span></button>
@@ -43,15 +43,19 @@
 <div id="shade" hidden></div>
 <div id="layout">
   <aside id="index" aria-label="篇目目录">
-    <div class="issue"><span data-icon="grid"></span><strong id="edition">公开选读</strong><span id="editionCount" class="code"></span><button class="sq" id="closeIndex" aria-label="收起目录" data-icon="close"></button></div>
+    <div class="issue"><strong id="edition">公开选读</strong><span id="editionCount" class="code"></span>
+      <button class="sq" id="findChapter" aria-label="搜索和筛选文章" title="搜索和筛选文章（/）" aria-expanded="false" aria-controls="finder" data-icon="search"></button><button class="sq" id="closeIndex" aria-label="收起目录" data-icon="close"></button></div>
     <div id="examBadge" hidden></div>
+    <div id="finder" hidden>
     <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="搜文章、单词或释义" autocomplete="off" aria-label="搜文章、单词或释义"><kbd>/</kbd></label>
     <div id="filters" aria-label="按主题筛选"></div>
     <div class="issueLabel"><span class="code">CONTENTS</span><span id="resultCount"></span></div>
+    </div>
     <div id="chapters"></div>
     <div id="shelf">
       <div><span id="shelfTitle">阅读进度</span><span class="code" id="shelfRatio"></span></div>
-      <progress id="shelfMeter" aria-label="本辑已读"></progress>
+      <progress id="shelfMeter" class="sr" aria-label="本辑已读"></progress>
+      <div id="readTrack" aria-hidden="true"></div>
       <button id="setShelf"><span data-icon="disc"></span><span id="shelfName">选读说明</span><span data-icon="right"></span></button>
     </div>
   </aside>
@@ -70,7 +74,7 @@
         <button data-mode="test" aria-pressed="false"><span data-icon="pen"></span>填空</button>
       </div>
       <div id="metrics" class="code"></div>
-      <button class="sq" id="distraction" title="专注阅读" aria-label="切换专注阅读" aria-pressed="false" data-icon="expand"></button>
+      <button class="sq" id="distraction" title="专注阅读" aria-label="切换专注阅读" aria-pressed="false"><span data-icon="expand"></span><span id="focusLabel">专注阅读</span></button>
     </div>
     <article id="story" tabindex="-1" aria-labelledby="title"></article>
     <div id="practice" hidden></div>
@@ -87,16 +91,16 @@
     <footer><span id="credit"></span><button id="about">关于 Lread</button></footer>
   </main>
   <aside id="side" aria-label="本篇词汇">
-    <section id="wordCard">
-      <div class="asideTitle"><span data-icon="bookmark"></span><h2>本篇单词</h2><span class="code" id="wordCount"></span></div>
-      <div id="wordList"></div>
-      <button id="quiz"><span data-icon="pen"></span>填空自测<span data-icon="right"></span></button>
-    </section>
     <section id="focusCard">
-      <div class="focusHead"><span class="code">IN CONTEXT</span><button id="mobileClose" class="sq" aria-label="收起释义" data-icon="close"></button></div>
+      <div class="focusHead"><span class="code">原句释义</span><button id="mobileClose" class="sq" aria-label="收起释义" data-icon="close"></button></div>
       <div id="focusBody" aria-live="polite"></div>
       <div class="grade"><button id="again"><span data-icon="loop"></span>再练</button><button id="known"><span data-icon="check"></span>掌握</button></div>
     </section>
+    <details id="wordCard">
+      <summary class="asideTitle"><span data-icon="plus"></span><span>本篇单词</span><span class="code" id="wordCount"></span></summary>
+      <div id="wordList"></div>
+      <button id="quiz"><span data-icon="pen"></span>填空自测<span data-icon="right"></span></button>
+    </details>
   </aside>
 </div>
 <dialog id="modal" aria-labelledby="modalTitle"><div class="modalTop"><h2 id="modalTitle"></h2><button class="sq" id="dismiss" aria-label="关闭" data-icon="close"></button></div><div id="modalBody"></div></dialog>

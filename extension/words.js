@@ -56,7 +56,7 @@ const LRWords=(()=>{
   }
   // Compact, offline phrase hints complement the dictionary's generic senses.
   const pairs=new Map([
-    ['flange effect','镶边效果。将原声与延迟时间不断变化的声音混合，听起来像有一道声音来回扫过。'],
+    ['flange effect','镶边效果。原声与延迟后的声音混合，延迟时间不断变化，听起来就像一阵风来回扫过。'],
     ['flanging effect','镶边效果。原声和略有延迟的副本混合，产生扫动感。'],
     ['sound effect','音效，声音效果'],['record label','唱片公司，唱片厂牌'],
     ['lead singer','主唱'],['live recording','现场录音'],['track record','过往业绩，历史记录'],

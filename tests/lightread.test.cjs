@@ -10,6 +10,7 @@ const source=f=>readFileSync(path.join(root,f),'utf8');
 const fixture={id:'example',url:'https://example.org/',frameId:0,tab:{id:7}};
 const extensionPage=page=>'chrome-extension://example/'+page;
 const noop=()=>{};
+const popupArt={brand:()=>({}),icon:()=>({})};
 const fakeAudio='494433'+'00'.repeat(380);
 const demo={base_resp:{status_code:0},data:{status:2,audio:fakeAudio}};
 const env=()=>({crypto:webcrypto,AbortController,AbortSignal,setTimeout,clearTimeout,btoa,atob,TextEncoder,TextDecoder});
@@ -53,7 +54,7 @@ function mock({pref={},reply=demo,route,player,has=true}={}){
     const p={sender,name:'lightread-speech-v1',responses:[],disconnected:false,
       postMessage:m=>p.responses.push(m),disconnect(){p.disconnected=true;closed?.()},
       onMessage:{addListener:fn=>message=fn},onDisconnect:{addListener:fn=>closed=fn},
-      play(text='Reading opens a window.',lang='en',profile){message?.({op:'play',text,lang,profile})},
+      play(text='Reading opens a window.',lang='en',profile,lookup=false){message?.({op:'play',text,lang,profile,lookup})},
       stop(){message?.({op:'stop'})}
     };
     for(const listen of listeners)listen(p);
@@ -625,7 +626,7 @@ test('The vocabulary popup delays entries, pages them by 30 and exports unseen r
     const db=Object.fromEntries(Array.from({length:62},(_,i)=>['word:w'+i,{word:'w'+i,meaning:'词'+i,at:i}]));
     db.apiUsageV1={};db.speechProfile=null;
     let blob;const reads=[];
-    const el=()=>({children:[],classList:{toggle:noop},setAttribute:noop,click:noop,
+    const el=()=>({children:[],focus:noop,classList:{toggle:noop},setAttribute:noop,click:noop,
       append(...items){for(const item of items)this.children.push(...(item.fragment?item.children:[item]))},
       replaceChildren(){this.children.length=0}
     });
@@ -645,6 +646,7 @@ test('The vocabulary popup delays entries, pages them by 30 and exports unseen r
       window:{addEventListener:noop},document:{getElementById:id=>nodes[id],createElement:el,
         createDocumentFragment:()=>({...el(),fragment:true})},
       chrome:{storage:{local,onChanged:{addListener:noop}},commands:{getAll:async()=>[]}}};
+    ctx.LreadArt=popupArt;
     vm.runInNewContext(['words.js','client.js','voice-config.js','popup.js'].map(source).join('\n'),ctx);await tick();
     assert.equal(+nodes.count.textContent,62);
     assert.equal(nodes.list.children.length,0);
@@ -703,7 +705,7 @@ test('A local-only word message cannot submit a sentence or a page context to a 
 test('The popup accepts typed words, local phrases and one confirmed sentence via the actual worker protocol',async()=>{
   const m=mock({reply:{choices:[{finish_reason:'stop',message:{content:'鸟儿鸣唱。'}}]}}),nodes={};
   for(const [,id] of source('popup.html').matchAll(/ id="([^"]+)"/g))
-    nodes[id]={classList:{toggle:noop},setAttribute:noop,disabled:false,hidden:id==='book'||id==='answer'};
+    nodes[id]={append:noop,focus:noop,classList:{toggle:noop},setAttribute:noop,disabled:false,hidden:id==='book'||id==='answer'};
   const ports=[];
   function connect({name}){
     const sender={id:'example',url:extensionPage('popup.html')};
@@ -717,15 +719,17 @@ test('The popup accepts typed words, local phrases and one confirmed sentence vi
   const cx={...env(),createLightReadPlayer:()=>({stop:noop}),vault:{has:async()=>true,speech:{has:async()=>true}},
     window:{addEventListener:noop},document:{getElementById:k=>nodes[k]},
     chrome:{storage:{local:{get:async k=>k,getKeys:async()=>[]},onChanged:{addListener:noop}},runtime:{connect},commands:{getAll:async()=>[]}}};
+  cx.LreadArt=popupArt;
   vm.runInNewContext(['words.js','client.js','voice-config.js','popup.js'].map(source).join('\n'),cx);
   await tick();
   const type=v=>{nodes.query.value=v;nodes.query.oninput()};
   const enter=()=>nodes.lookupForm.onsubmit({preventDefault:noop});
-  type('flange');assert.equal(ports.length,0);await enter();assert.match(nodes.definition.textContent,/凸缘/);
-  assert.match(nodes.definition.textContent,/镶边/);assert.equal(m.calls.length,0);
-  type('flange effect');await enter();assert.match(nodes.definition.textContent,/镶边/);assert.equal(m.calls.length,0);
+  type('flange');assert.equal(ports.length,0);await enter();assert.match(nodes.sense.textContent,/凸缘/);
+  assert.match(nodes.phraseMeaning.textContent,/镶边/);assert.equal(m.calls.length,0);
+  assert.equal(nodes.pair.hidden,false);assert.equal(nodes.pronounce.hidden,false);
+  type('flange effect');assert.ok(nodes.pair.hidden&&nodes.pronounce.hidden);await enter();assert.match(nodes.sense.textContent,/镶边/);assert.equal(m.calls.length,0);
   type('Birds sing.');assert.equal(m.calls.length,0);await enter();
-  assert.equal(nodes.definition.textContent,'鸟儿鸣唱。');assert.equal(m.calls.length,1);
+  assert.equal(nodes.sense.textContent,'鸟儿鸣唱。');assert.equal(m.calls.length,1);
   assert.equal(m.calls[0].body.messages.at(-1).content,'Birds sing.');
   type('the contact is alice@example.org');await enter();assert.equal(m.calls.length,1);
   nodes.online.checked=false;type('New sentence.');await enter();assert.equal(m.calls.length,1);
@@ -777,6 +781,17 @@ test('The public edition uses six articles with distinct target sets and round-t
     assert.ok(core.grade(item,[]).every(r=>!r.correct));
     assert.throws(()=>core.parse({...item,question:'<script>fake</script>'},item.words));
     assert.throws(()=>core.parse(item,[...item.words.slice(0,-1),'qzxyzzq']));
+  }
+});
+test('The reading card uses the clicked occurrence, including hyphenated text and typographic apostrophes',()=>{
+  const text='A delay can change the tone. As the delay changes, the sound shifts! Is it a delay?';
+  for(const segment of [vmget(mock(),'LreadCore.sentenceAt'),
+      vm.runInNewContext(source('study-core.js')+'\nLreadCore.sentenceAt',{Intl:{}})]){
+    assert.equal(segment(text,text.indexOf('delay')),'A delay can change the tone.');
+    assert.equal(segment(text,text.indexOf('delay',5)),'As the delay changes, the sound shifts!');
+    assert.equal(segment(text,text.lastIndexOf('delay')),'Is it a delay?');
+    const line='Noise falls. Don’t clip the high-frequency signal. Listen again.';
+    assert.equal(segment(line,line.indexOf('high-frequency')),'Don’t clip the high-frequency signal.');
   }
 });
 test('Aggregate totals are not per-word labels, even with a partially identified full book',()=>{
@@ -894,13 +909,14 @@ test('Edge and Ego Lite open the correct browser settings without extra permissi
   ]){
     const opened=[];
     const elements=Object.fromEntries([...source('popup.html').matchAll(/ id="([^"]+)"/g)].map(([,id])=>
-      [id,{setAttribute:noop,hidden:id==='book'||id==='answer'}]));
+      [id,{append:noop,setAttribute:noop,hidden:id==='book'||id==='answer'}]));
     const cx={...env(),navigator:nav,createLightReadPlayer:()=>({stop:noop}),
       vault:{has:async()=>false,speech:{has:async()=>false}},window:{addEventListener:noop},
       document:{getElementById:id=>elements[id]},
       chrome:{storage:{local:{get:async d=>d,getKeys:async()=>[]},onChanged:{addListener:noop}},
         runtime:{id:'example'},tabs:{create:async({url})=>opened.push(url)},
         commands:{getAll:async()=>[{name:'read-box',shortcut:'Ctrl+Shift+Q'}]}}};
+    cx.LreadArt=popupArt;
     vm.runInNewContext(['words.js','client.js','voice-config.js','popup.js'].map(source).join('\n'),cx);
     await tick();
     assert.equal(elements.keyLabel.textContent,'Ctrl+Shift+Q');
@@ -922,4 +938,21 @@ test('Alt+Q fallback respects the assigned shortcut and the extension switch',as
   m.prefs.enabled=false;m.cx.chrome.commands.getAll=async()=>[{name:'read-box',shortcut:'Alt+Q'}];
   assert.equal(await ask(),false);
   assert.equal(m.calls.length,0);
+});
+
+test('Only a deliberate popup headword action speaks a single English word instead of the demo sentence',async t=>{
+  const m=mock();t.after(m.api.reset);
+  const speak=(text,lang='en')=>{
+    const client=m.port({id:'example',url:extensionPage('popup.html')});
+    client.play(text,lang,undefined,true);return client;
+  };
+  for(const [text,lang] of [['two words'],[''],['a'.repeat(66)],['name@example.org'],['hello','zh']]){
+    const call=speak(text,lang);await tick();
+    assert.equal(call.responses.at(-1).state,'error');
+  }
+  assert.equal(m.calls.length,0);
+  speak('flange');await tick();
+  assert.equal(m.calls.length,1);
+  assert.equal(m.calls[0].body.text,'flange');
+  assert.equal(m.calls[0].body.language_boost,'English');
 });

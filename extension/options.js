@@ -1,6 +1,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
+  $('brand').append(LreadArt.brand());
   const defaults=VoiceConfig.defaults;
   const presets=[
     [defaults.voiceId,defaults.voiceName],['female-chengshu','成熟女性'],['female-tianmei','甜美女性'],

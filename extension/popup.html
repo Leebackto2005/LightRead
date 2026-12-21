@@ -1,19 +1,40 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lread · 划词与框选</title><link rel="stylesheet" href="popup.css"></head><body>
 <main>
-<header><img src="icons/48.png" width="32" height="32" alt=""><h1>Lread</h1><span class="tag" id="state">划词翻译</span><input id="enabled" type="checkbox" role="switch" aria-label="启用Lread"></header>
-<nav><button class="on" id="homeTab">划词翻译</button><button id="wordsTab">生词本 <span id="count"></span></button><button type="button" id="studyTab" title="在新标签页打开词文串学">词文串学 ↗</button></nav>
+<header>
+  <h1 id="brand" aria-label="Lread"></h1>
+  <label for="enabled" id="state">划词翻译</label><input id="enabled" type="checkbox" role="switch" aria-label="启用 Lread">
+</header>
+<nav aria-label="工具">
+  <button class="on" id="homeTab" aria-pressed="true">查词</button>
+  <button id="wordsTab" aria-pressed="false">生词本 <span id="count"></span></button>
+  <button type="button" id="studyTab" title="在新标签页打开词文串学">词文串学 ↗</button>
+</nav>
 <section id="home">
 <div id="access" role="status" hidden><span id="accessText"></span> <button type="button" id="manageSite">查看网站权限</button></div>
 <form id="lookupForm">
-  <input type="text" id="query" aria-label="输入或粘贴英文单词或句子" placeholder="输入或粘贴英文，按回车" autocomplete="off" spellcheck="false" autofocus>
+  <span id="searchIcon" aria-hidden="true"></span>
+  <input type="text" id="query" aria-label="输入或粘贴英文单词或句子" placeholder="输入英文单词或句子" autocomplete="off" spellcheck="false" autofocus>
   <button type="submit" id="lookup">查询</button>
 </form>
 <div id="answer" hidden>
-  <div class="links"><strong id="answerTitle"></strong><button type="button" id="dismissResult" aria-label="关闭查询结果">×</button></div>
-  <div id="definition" role="status"></div>
+  <div class="links resultHead">
+    <strong id="answerTitle"></strong><span id="phonetics"></span>
+    <button id="pronounce" aria-label="朗读查询单词" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+    <button type="button" id="dismissResult" aria-label="关闭查询结果">×</button></div>
+  <div id="definition" role="status">
+    <div id="pair" hidden><b id="phrase"></b>　<strong id="phraseMeaning"></strong><div id="phraseNote"></div></div>
+    <div id="sense"></div>
+  </div>
 </div>
 <button id="capture" class="primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M7 12h10"/></svg>图片框选 <kbd id="keyLabel">Alt + Q</kbd></button>
-<p class="hint shortcutRow">选中文字直接查，图片才需框选。<button id="setShortcut" type="button">设置快捷键</button></p>
+<p class="hint shortcutRow">选择文字即可查词<button id="setShortcut" type="button">设置快捷键</button></p>
+</section>
+<section id="book" hidden>
+<div class="links"><span>本机收藏</span><button id="export">导出 CSV</button></div>
+<div id="list"></div>
+<button type="button" id="moreWords" hidden>显示更多生词</button>
+</section>
+<section id="preferences" hidden>
 <div class="row"><label for="online">DeepSeek 句子翻译</label><input id="online" type="checkbox" role="switch"></div>
 <div class="row"><label for="autoStudy">自动标注句子成分</label><input id="autoStudy" type="checkbox" role="switch"></div>
 <details id="config" name="keys"><summary>DeepSeek 密钥 <span id="keyState"></span></summary>
@@ -35,11 +56,10 @@
 </section>
 <p class="hint">单词和图片识别留在本机。输入或选中的英文句子交给 DeepSeek 翻译。点「新串文」生成时会把所选词与主题发给 DeepSeek。点击朗读才将对应文字发给 MiniMax。</p>
 </section>
-<section id="book" hidden>
-<div class="links"><span>本机收藏</span><button id="export">导出 CSV</button></div>
-<div id="list"></div>
-<button type="button" id="moreWords" hidden>显示更多生词</button>
-</section>
 <div role="status" id="message"></div>
+<button id="settings" aria-expanded="false" aria-controls="preferences" type="button">
+  <span id="settingsIcon" aria-hidden="true"></span><span id="settingsText">设置与用量</span>
+  <small>翻译 · 语音 · API</small><span id="chevron" aria-hidden="true"></span>
+</button>
 </main>
-<script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>
+<script src="reader-art.js"></script><script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>

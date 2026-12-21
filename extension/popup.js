@@ -1,4 +1,8 @@
 const $=id=>document.getElementById(id);
+$('brand').append(LreadArt.brand());
+$('searchIcon').append(LreadArt.icon('search'));
+$('settingsIcon').append(LreadArt.icon('tune'));
+$('chevron').append(LreadArt.icon('right'));
 const say=s=>$('message').textContent=s;
 const ask=op=>chrome.runtime.sendMessage({to:'worker',op});
 const preview=createLightReadPlayer();
@@ -57,11 +61,32 @@ async function checkAccess(){
 // Pasting and typing do not query anything. Only an explicit submit
 // sends a sentence. A manual lookup requests one translation, no annotation.
 const manual=createLightReadText();
-let lookupId=0;
+let lookupId=0,spokenWord='';
+$('pronounce').onclick=e=>{
+  if(!e.isTrusted||!spokenWord||!$('enabled').checked)return;
+  if(!configured||!$('speech').checked){
+    tab('settings');$('speechConfig').open=!configured;
+    say(configured?'请先打开「点击朗读」。':'请先设置 MiniMax 语音密钥。');
+    return;
+  }
+  say('');
+  preview.toggle('lookup',spokenWord,'en',(state,error)=>{
+    const busy=state==='loading'||state==='playing';
+    $('pronounce').setAttribute('aria-pressed',busy);
+    $('pronounce').title=busy?'停止朗读':'朗读查询单词';
+    $('pronounce').setAttribute('aria-label',$('pronounce').title);
+    if(error)say(error);
+  });
+};
 function dismiss(){
   ++lookupId;manual.close();
+  if(spokenWord)preview.stop();
+  spokenWord='';
+  $('pronounce').hidden=true;$('pair').hidden=true;
+  $('answerTitle').className='';
+  $('phonetics').textContent=$('phrase').textContent=$('phraseMeaning').textContent=$('phraseNote').textContent='';
   $('answer').hidden=true;
-  $('definition').textContent=$('answerTitle').textContent='';
+  $('sense').textContent=$('answerTitle').textContent='';
   $('lookup').disabled=!$('enabled').checked;
 }
 $('dismissResult').onclick=dismiss;
@@ -76,14 +101,14 @@ $('lookupForm').onsubmit=async e=>{
     if(id!==lookupId)return;
     $('answer').hidden=false;
     $('answerTitle').textContent=label;
-    $('definition').textContent=text;
+    $('sense').textContent=text;
     $('definition').scrollTop=0;
   };
   if(value.length>1200)return display('请缩短输入','一次最多查询 1200 个字符。');
   const pair=LRWords.phrase(value);
   if(pair)return display('本地搭配 · '+pair.phrase,pair.meaning);
   const word=LRWords.single(value);
-  if(!word&&!$('online').checked)return display('在线翻译已关闭','可以查单词，翻译句子请先打开下方开关。');
+  if(!word&&!$('online').checked)return display('在线翻译已关闭','可以查单词，翻译句子请在设置中打开句子翻译。');
   $('lookup').disabled=true;
   display(word?'本地词典':'DeepSeek',word?'查询中…':'翻译中…');
   try{
@@ -95,7 +120,17 @@ $('lookupForm').onsubmit=async e=>{
       const ipa=[answer.uk&&'英 /'+answer.uk+'/',answer.us&&'美 /'+answer.us+'/'].filter(Boolean).join('  ')||
         (answer.phone?'/'+answer.phone+'/':'');
       const extra=LRWords.example(answer.source);
-      display(answer.source,[ipa,answer.answer,extra&&'常见搭配 · '+extra.phrase+'\n'+extra.meaning].filter(Boolean).join('\n'));
+      display(answer.source,answer.answer);
+      $('answerTitle').className='headword';
+      $('phonetics').textContent=ipa;
+      spokenWord=answer.source;
+      $('pronounce').hidden=false;
+      if(extra){
+        const [first,...details]=extra.meaning.split('。');
+        $('phrase').textContent=extra.phrase;
+        $('phraseMeaning').textContent=first;$('phraseNote').textContent=details.join('。');
+        $('pair').hidden=false;
+      }
     }else display('中文翻译 · DeepSeek',answer.answer);
   }finally{if(id===lookupId)$('lookup').disabled=false}
 };
@@ -143,7 +178,7 @@ function moreWords(){
 }
 function drawWords(){
   $('list').replaceChildren();shown=0;$('export').disabled=!words.length;
-  if(!words.length)$('list').textContent='在单词释义下方点「加入生词本」就能收藏。';
+  if(!words.length)$('list').textContent='在划词卡右上角点击书签，就能收藏单词。';
   moreWords();
 }
 $('moreWords').onclick=moreWords;
@@ -165,13 +200,26 @@ async function entries(countOnly=false){
     if(!countOnly&&revision===bookRevision)say('无法读取生词本，请重新打开Lread。');
   }
 }
-function tab(book){
-  preview.stop();dismiss();
-  $('book').hidden=!book;$('home').hidden=book;
-  $('homeTab').classList.toggle('on',!book);$('wordsTab').classList.toggle('on',book);
-  say('');if(book){$('export').disabled=true;entries()}
+let lastTab='home';
+function tab(next){
+  const settings=next==='settings',book=next==='book';
+  preview.stop();
+  if(!settings)lastTab=next;
+  $('book').hidden=!book;$('home').hidden=next!=='home';
+  $('preferences').hidden=!settings;
+  $('settings').setAttribute('aria-expanded',settings);
+  $('settingsText').textContent=settings?'返回'+(lastTab==='home'?'查词':'生词本'):'设置与用量';
+  for(const [id,active] of [['homeTab',next==='home'],['wordsTab',book]]){
+    $(id).classList.toggle('on',active);$(id).setAttribute('aria-pressed',active);
+  }
+  if(!settings){$('api').value='';$('speechApi').value=''}
+  say('');
+  if(book){$('export').disabled=true;entries()}
+  if(next==='home')$('query').focus();
 }
-$('homeTab').onclick=()=>tab(false);$('wordsTab').onclick=()=>tab(true);
+$('homeTab').onclick=()=>tab('home');
+$('wordsTab').onclick=()=>tab('book');
+$('settings').onclick=()=>tab($('preferences').hidden?'settings':lastTab);
 $('export').onclick=()=>{
   const csv=v=>'"'+v.replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
   const s='\ufeff单词,释义\r\n'+words.map(([,w])=>[csv(w.word),csv(w.meaning)].join(',')).join('\r\n');

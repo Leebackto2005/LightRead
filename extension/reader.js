@@ -72,7 +72,7 @@
   const all=[...created,...mySet,...publicSet];
   if(!publicSet.length){$('story').textContent='未加载到读物，请刷新页面。';return}
   const records=get('scores',{}),readItems=new Set(get('complete',[])),recent=get('last','');
-  const settings=get('preferences',{size:19,animation:true,highlight:true});
+  const settings=get('preferences',{size:21,animation:true,highlight:true});
   const recordFor=(a,w)=>records[a.id+'_'+w];
   const targetById=id=>all.find(a=>a.id===id);
   const initialId=framed||((installed||offline)&&!location.hash&&mySet.length)?'mine':location.hash.slice(1);
@@ -129,6 +129,9 @@
     const count=set.filter(a=>readItems.has(a.id)).length;
     $('shelfRatio').textContent=pad(count)+' / '+pad(set.length);
     $('shelfMeter').max=set.length;$('shelfMeter').value=count;
+    const steps=Math.min(set.length,28);
+    const done=steps?Math.round(count*steps/set.length):0;
+    $('readTrack').replaceChildren(node('span','','#'.repeat(done)),document.createTextNode('·'.repeat(steps-done)));
   }
   function openIndex(v){
     document.body.classList.toggle('showIndex',v);$('shade').hidden=!v;
@@ -138,6 +141,12 @@
   }
   $('hamburger').onclick=()=>openIndex(true);
   $('closeIndex').onclick=$('shade').onclick=()=>openIndex(false);
+  function findChapter(open){
+    $('finder').hidden=!open;$('findChapter').setAttribute('aria-expanded',open);
+    if(open)$('search').focus();
+    else if(category||$('search').value){resetQuery();sidebar()}
+  }
+  $('findChapter').onclick=()=>findChapter($('finder').hidden);
   $('search').oninput=sidebar;
   function resetQuery(){category='';$('search').value=''}
   function go(item,selectWord='',options={}){
@@ -146,7 +155,7 @@
     if(options.reset||section!==nextSection)resetQuery();
     if($('modal').open)$('modal').close();
     openIndex(false);closeWord();
-    section=nextSection;story=item;mode='en';guesses=[];checked=false;
+    section=nextSection;story=item;mode='en';guesses=[];checked=false;selectedHit='';
     wordIndex=Math.max(0,story.words.indexOf(selectWord));
     save('last',story.id);
     if(!offline&&!installed)history.replaceState(null,'','#'+story.id);
@@ -205,26 +214,44 @@
   };
   function closeWord(){$('focusCard').classList.remove('float')}
   $('mobileClose').onclick=closeWord;
-  function choose(i,show=false,scroll=false){
+  let selectedHit='';
+  function choose(i,show=false,scroll=false,hit=null){
     wordIndex=i;
-    document.querySelectorAll('[data-word]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.word)===i));
-    if(show&&(small.matches||document.body.classList.contains('focus')))$('focusCard').classList.add('float');
-    if(show&&small.matches&&!scroll){
-      const a=$('story').querySelector('[data-word="'+i+'"]')?.getBoundingClientRect();
-      if(a&&a.bottom>window.innerHeight-230)window.scrollBy(0,a.bottom-window.innerHeight+245);
+    const matches=[...$('story').querySelectorAll('[data-word="'+i+'"]')];
+    const target=hit||(!scroll&&matches.find(el=>el.dataset.hit===selectedHit))||matches[0];
+    selectedHit=target?.dataset.hit||'';
+    for(const el of document.querySelectorAll('[data-word]')){
+      el.setAttribute('aria-pressed',el.classList.contains('target')?el===target:Number(el.dataset.word)===i);
     }
+    const floating=small.matches||document.body.classList.contains('focus');
+    if(show&&floating)$('focusCard').classList.add('float');
     const word=story.words[i],gloss=story.gloss[i],value=recordFor(story,word);
     const state=exam.tag(word);
     const tag=section==='mine'?(newSet.has(word)?'已背 · 新词':'已背 · 复习词'):state?'考研 · '+state:'';
     const heading=node('div','wordHead');
     heading.append(node('strong','',word));
     if(tag)heading.append(node('span','badge',tag));
-    $('focusBody').replaceChildren(heading,node('p','',gloss));
-    for(const key of ['known','again'])$(key).setAttribute('aria-pressed',value===key);
-    if(scroll){
-      const target=$('story').querySelector('[data-word="'+i+'"]');
-      if(target){target.scrollIntoView({block:'center',behavior:animates()?'smooth':'instant'});target.focus({preventScroll:true})}
+    const box=$('focusBody');
+    box.replaceChildren(heading,node('p','',gloss));
+    if(target){
+      const [paragraph,offset]=selectedHit.split(':').map(Number);
+      const quote=LreadCore.sentenceAt(story.paragraphs[paragraph].en,offset);
+      const line=node('p','quote');
+      line.lang='en';
+      pieces(quote).forEach((fragment,index)=>{
+        line.append(index%2&&normal(fragment)===word?node('strong','',fragment):document.createTextNode(fragment));
+      });
+      if(quote)box.append(line);
     }
+    for(const key of ['known','again'])$(key).setAttribute('aria-pressed',value===key);
+    if(target&&scroll){
+      target.scrollIntoView({block:'center',behavior:animates()?'smooth':'instant'});
+      target.focus({preventScroll:true});
+    }else if(target&&show&&floating){
+      const a=target.getBoundingClientRect(),b=$('focusCard').getBoundingClientRect();
+      if(a.bottom>b.top-12&&a.right>b.left)window.scrollBy(0,a.bottom-b.top+18);
+    }
+    if(show&&!floating)$('side').scrollTop=0;
   }
   function wordPanel(){
     const hide=mode==='test'&&!checked;
@@ -242,6 +269,12 @@
       if(s&&!hide)b.append(node('i','flag '+s));
       return b;
     }));
+    const list=$('wordCard');
+    if(hide&&!list.dataset.practice){
+      list.dataset.practice=list.open?'open':'closed';list.open=true;
+    }else if(!hide&&list.dataset.practice){
+      list.open=list.dataset.practice==='open';delete list.dataset.practice;
+    }
     $('focusCard').hidden=hide;$('quiz').replaceChildren(icon(mode==='test'?'book':'pen'),document.createTextNode(mode==='test'?'返回阅读':'填空自测'),icon('right'));
     if(!hide)choose(wordIndex);
   }
@@ -304,7 +337,9 @@
       show.setAttribute('aria-label','第 '+(index+1)+' 段译文');
       show.title='显示或隐藏本段译文';show.append(icon('translate'));
       if(!blind)section.append(show);
+      let offset=0;
       pieces(p.en).forEach((fragment,part)=>{
+        const start=offset;offset+=fragment.length;
         const w=normal(fragment),i=part%2?story.words.indexOf(w):-1;
         if(i<0){row.append(document.createTextNode(fragment));return}
         const n=order.indexOf(w);
@@ -315,11 +350,11 @@
           // A native button suppresses selection drags in Chromium. This inline
           // focusable word keeps normal text selection and keyboard activation.
           const word=node('span','target',fragment);word.tabIndex=0;word.setAttribute('role','button');
-          word.onclick=()=>{if(window.getSelection()?.isCollapsed!==false)choose(i,true)};
+          word.onclick=()=>{if(window.getSelection()?.isCollapsed!==false)choose(i,true,false,word)};
           word.onkeydown=e=>{
-            if(e.key===' '||e.key==='Enter'){e.preventDefault();choose(i,true)}
+            if(e.key===' '||e.key==='Enter'){e.preventDefault();choose(i,true,false,word)}
           };
-          word.dataset.word=i;
+          word.dataset.word=i;word.dataset.hit=index+':'+start;
           if(test)word.classList.add(results[n].correct?'right':'wrong');
           row.append(word);
         }
@@ -366,6 +401,7 @@
   $('brand').onclick=()=>go(allChapters()[0],'',{reset:true});
   function focusView(on){
     document.body.classList.toggle('focus',on);$('distraction').setAttribute('aria-pressed',on);
+    $('focusLabel').textContent=$('distraction').title=on?'退出专注':'专注阅读';
     closeWord();
   }
   $('distraction').onclick=()=>focusView(!document.body.classList.contains('focus'));
@@ -398,7 +434,7 @@
     },'solid'));
   };
   function setPrefs(){
-    document.documentElement.style.setProperty('--font-size',Math.max(16,Math.min(24,settings.size||19))+'px');
+    document.documentElement.style.setProperty('--font-size',Math.max(16,Math.min(24,settings.size||21))+'px');
   }
   $('type').onclick=()=>{
     const group=node('div','choices');
@@ -419,7 +455,7 @@
       offline?'这份离线读本含个人词表，请保存在自己的设备上。':
       '这里收录独立选编的双语短文。练习记录只保存在当前浏览器。使用已安装的 Lread 可切换到个人词表。';
     const box=node('div','aboutText');
-    for(const s of ['每篇围绕一个问题。点亮色单词看语境义，点段落旁的译文图标，单独翻开这一段。读完切到「填空」，再试着把词放回去。',text,
+    for(const s of ['每篇围绕一个问题。点带下划线的词看释义和原句，点段落旁的译文图标，单独翻开这一段。读完切到「填空」，再试着把词放回去。',text,
       '文中场景为学习创作。每篇末尾的延伸阅读提供知识背景，外部资料不涉及你的练习记录。'])box.append(node('p','',s));
     modal('关于 Lread',box);
   }
@@ -554,11 +590,11 @@
     if($('modal').open||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
     if(e.key==='Escape'){
       openIndex(false);closeWord();focusView(false);
-      if(e.target=== $('search'))$('search').blur();
+      if(!$('finder').hidden)findChapter(false);
     }else if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){
       e.preventDefault();focusView(false);
       if(window.innerWidth<=810)openIndex(true);
-      $('search').focus();
+      findChapter(true);
     }
   });
   small.addEventListener('change',closeWord);

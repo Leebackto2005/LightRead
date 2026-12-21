@@ -266,7 +266,8 @@ const LightReadTTS = (() => {
     if(port.name!=='lightread-speech-v1')return;
     const s=port.sender;
     const editor=s?.url===chrome.runtime.getURL('options.html');
-    const preview=editor||s?.url===chrome.runtime.getURL('popup.html');
+    const popup=s?.url===chrome.runtime.getURL('popup.html');
+    const preview=editor||popup;
     const web=s?.tab&&((s.frameId===0&&/^https?:\/\//.test(s.url))||s.url?.split('#')[0]===chrome.runtime.getURL('study.html'));
     if(s?.id!==chrome.runtime.id||(!preview&&!web)){port.disconnect();return}
     let used=false;
@@ -278,7 +279,12 @@ const LightReadTTS = (() => {
       const job={port,id:crypto.randomUUID(),controller:new AbortController(),timer:0,sent:false};
       active=job;
       message(job,{state:'loading'});
-      speak(job,request,preview,editor).catch(()=>stop(job,'连接 MiniMax 语音失败，请检查网络。'));
+      // Popup previews keep their fixed sample. Only the explicit lookup button may send one headword.
+      const lookup=popup&&request.lookup===true;
+      if(lookup&&(request.lang!=='en'||typeof request.text!=='string'||!/^[a-z]+(?:['-][a-z]+)*$/i.test(request.text)||request.text.length>65)){
+        return finish(job,'仅支持朗读当前查询的英文单词。');
+      }
+      speak(job,request,preview&&!lookup,editor).catch(()=>stop(job,'连接 MiniMax 语音失败，请检查网络。'));
     });
   }
   function onEvent(m,s){

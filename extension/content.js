@@ -74,7 +74,8 @@ function setupLreadSelection(){
   const css=':host{all:initial!important;color-scheme:light!important}*{box-sizing:border-box}button{font:inherit;border:0;color:inherit;padding:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;line-height:1.4}button:focus-visible{outline:2px solid #0c9379;outline-offset:2px}button:disabled{opacity:.6}button:hover{filter:brightness(.88)}'+
     '.card,.veil{font:14px/1.55 "Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;text-align:left;letter-spacing:normal;color:#18191b;position:fixed;z-index:2147483647;direction:ltr;white-space:normal;overflow-wrap:anywhere}'+
     '.card{width:min(360px,calc(100vw - 20px));max-height:min(78vh,600px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:13px;box-shadow:0 12px 36px #131c2421,0 2px 6px #131c2410,0 0 0 1px #1a212608;padding:18px 20px 20px;user-select:text;}'+
-    '.top,.row,.foot,.switch,.ipa,.bar{display:flex;align-items:center}.top{justify-content:space-between;gap:10px}.title{font-size:25px;font-weight:700;line-height:1.23;letter-spacing:-.55px}.x{font:22px/1 Arial;color:#87898b;width:26px;height:26px;border-radius:50%;flex-shrink:0}.x:hover{background:#f4f6f6}.row{gap:8px 18px;flex-wrap:wrap;border-bottom:1px solid #e8ebed;padding:9px 0 11px;margin-bottom:11px}.ipa{gap:7px;font-size:13px;color:#363b3c}.green,.read,.accent{color:#098570}.accent{font:600 12px "Microsoft YaHei",sans-serif}.read{padding:2px}.meaning{display:flex;align-items:baseline;gap:7px;margin:5px 0;line-height:1.65}.part{flex-shrink:0;background:#f4f6f6;border-radius:4px;padding:0 5px;line-height:19px;font-size:12px;color:#6b7374}.muted{font-size:12px;color:#757b7c;margin:7px 0}.ex{color:#098671;margin-top:8px;font-size:13px}.example{margin-top:8px;background:#f5f8f8;border-radius:7px;padding:10px 12px;color:#394446;white-space:pre-wrap}.save{display:flex;font-weight:600;font-size:14px;margin-top:16px;width:100%;height:40px;background:#1c9e88;color:white;border-radius:8px}.saved{color:#098572;background:#eaf8f4}.notice{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px}.line{white-space:pre-wrap;line-height:1.8;font-size:16px}.switch{border-radius:9px;background:#f1f3f4;padding:3px;gap:4px}.tab{font-size:13px;font-weight:600;padding:6px 13px;color:#89918f;border-radius:6px}.active{background:white;color:#08826d;box-shadow:0 1px 4px #171c1c17}.wide{padding:0;width:min(420px,calc(100vw - 20px))}.wide .top{padding:12px 16px;border-bottom:1px solid #f0f2f3}.body{padding:16px 20px 18px}.foot{border-top:1px solid #eff1f2;color:#8d9594;padding:9px 20px;font-size:12px;justify-content:space-between}.source{font-size:14px;line-height:1.58;color:#687271;margin-bottom:9px}.bar{gap:14px}.error{font-size:14px;color:#925021}.note{margin-top:10px;color:#33766b;font-size:12px}.wait{color:#147863}.veil{inset:0;cursor:crosshair;user-select:none;touch-action:none;background:#052e2926}.mask{position:absolute;display:none;border:2px solid #20c5a7;box-shadow:0 0 0 50000px #052e294a}.tip{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:#183c38ed;border-radius:24px;color:white;padding:10px 20px;font-size:14px;white-space:nowrap}.veil>*{pointer-events:none}@media(prefers-reduced-motion:reduce){.card{animation:none}}';
+    '.notice{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;color:#435e23;background:#fffaf0}.notice .error{color:#883429}.x{font:22px/1 Arial;width:30px;height:30px;border-radius:6px;flex:none}'+
+    '.veil{inset:0;cursor:crosshair;user-select:none;touch-action:none;background:#25391426}.mask{position:absolute;display:none;border:2px solid #9ec641;box-shadow:0 0 0 50000px #17261154}.tip{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:#283919ed;border-radius:24px;color:white;padding:10px 20px;font-size:14px;white-space:nowrap}.veil>*{pointer-events:none}';
   let host,shadow,card,token=0,boxing=false,anchor,selectionTimer,detachArt;
   const player=createLightReadPlayer();
   const client=createLightReadText(),fetchSentence=client.read;
@@ -94,7 +95,7 @@ function setupLreadSelection(){
     host.style.setProperty('z-index','2147483647','important');
     host.style.setProperty('inset','0 auto auto 0','important');
     shadow=host.attachShadow({mode:'closed'});
-    shadow.append(el('style','',css+speechCss+LreadSelection.style));
+    shadow.append(el('style','',css+LreadSelection.style));
     document.documentElement.append(host);
   }
   const fit=(v,min,max)=>Math.max(min,Math.min(v,max));
@@ -138,9 +139,6 @@ function setupLreadSelection(){
   const quit=()=>button('关闭 Lread','x','×',close);
   function notice(msg,error=false){show('notice',el('span',error?'error':'wait',msg),quit())}
   function status(message){if(!card)return;card.querySelector('.note')?.remove();(card.querySelector('.scrollBody')||card).append(el('div','note',message));position()}
-  const speechCss=
-    '.usageHint{border-radius:8px;padding:9px 11px;margin-bottom:10px;background:#edf8f4;color:#25473f;font-size:14px}.usageHint strong{display:block;color:#087a64;margin-bottom:2px;font:600 15px/1.4 Arial,sans-serif}'+
-    '.entryHeading{min-width:0;display:flex;align-items:center;gap:10px}.listen{display:inline-flex;flex:none;width:27px;height:27px;border-radius:50%;background:#e9f7f3;color:#11866e;padding:0;vertical-align:middle;transition:background 100ms,color 100ms}.listen:hover{background:#d6f2ea}.listen:focus-visible{outline:2px solid #07846c}.listen[data-state=playing]{color:#fff;background:#11977e}.listen svg{width:16px;height:16px;display:block;pointer-events:none}.listen[data-state=loading] svg{animation:lr-rotate 1.05s linear infinite}@keyframes lr-rotate{to{transform:rotate(360deg)}}.pair .note{background:white;border-radius:9px;padding:9px 16px;margin:0}@media(prefers-reduced-motion:reduce){.listen[data-state=loading] svg{animation:none}}';
   function speaker(text,key){
     const labels={word:'朗读单词',en:'朗读英文原句',zh:'朗读中文译文'};
     const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -192,10 +190,10 @@ function setupLreadSelection(){
     if(line.length<word.length+5||line.length>420||!/^[^<>{}]+$/.test(line))return '';
     return LRWords.clean(line);
   }
-  function paper(compact=false){
-    const shell=el('div','sheet'+(compact?' compact':''));
-    const head=el('div','head'),wash=el('div','wash'),logo=el('div','logo','Lread');
-    logo.append(el('b','','</>'));wash.setAttribute('aria-hidden','true');
+  function paper(kind){
+    const shell=el('div','sheet '+kind);
+    const head=el('div','head'),wash=el('div','wash'),logo=el('div','logo');
+    logo.setAttribute('aria-label','Lread');logo.append(LreadArt.brand());wash.setAttribute('aria-hidden','true');
     let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pause=button('暂停动画','tool','',()=>{paused=!paused;shell.classList.add('motion');state()});
     function state(){
@@ -203,9 +201,9 @@ function setupLreadSelection(){
       const name=paused?'继续动画':'暂停动画';
       pause.setAttribute('aria-label',name);pause.title=name;
       pause.setAttribute('aria-pressed',String(paused));
-      pause.replaceChildren(LreadSelection.mark(paused?'play':'pause',3.35));
+      pause.replaceChildren(LreadSelection.mark(paused?'play':'pause',2));
     }
-    const x=button('关闭 Lread','tool','',close);x.append(LreadSelection.mark('close',3.2));
+    const x=button('关闭 Lread','tool','',close);x.append(LreadSelection.mark('close',2));
     state();head.append(logo,pause,x);
     shell.append(wash,head);
     // Never put a canvas on an ordinary page until a selection has yielded a card.
@@ -230,29 +228,28 @@ function setupLreadSelection(){
     b.append(LreadSelection.mark('copy',2.1),label);return b;
   }
   function wordView(d,example,hint){
-    const {shell,head}=paper(d.source.length>19||d.answer.length>128||innerHeight<480);
-    const upper=el('div','panel'),lower=el('div','panel lower');
-    const first=header(1,'单词释义'),second=header(2,'中文翻译','本地词典');
-    const heading=el('div','entry'),row=el('div','lex');
-    heading.append(el('strong','term',d.source));
-    upper.append(first.top,heading,row);lower.append(second.top);
-    second.bar.append(copyButton((hint?hint.phrase+'  '+hint.meaning+'\n':'')+d.answer));
+    const {shell,head}=paper('word'),panel=el('div','panel');
+    const heading=el('div','entry'),row=el('div','lex'),pronounce=el('div','phon');
+    pronounce.append(row,speaker(d.source,'word'));
+    heading.append(el('strong','term',d.source),pronounce);
+    panel.append(heading);
     const id=token;
     function displayIPA(uk,us){
       row.replaceChildren();
+      if(uk===us)us='';
       if(!uk&&!us&&d.phone)row.append(el('span','ipa','/'+d.phone+'/'));
       for(const [name,ipa] of [['英',uk],['美',us]]){
         if(!ipa)continue;
-        const line=el('div','ipa');
-        line.append(el('span','accent',name),el('span','','/'+ipa+'/'));row.append(line);
+        const line=el('span','ipa');
+        if(uk&&us)line.append(el('span','accent',name));
+        line.append(el('span','','/'+ipa+'/'));row.append(line);
       }
       row.hidden=!row.children.length;
     }
-    heading.append(speaker(d.source,'word'));
     displayIPA(d.uk,d.us);
     ask('examWord',{word:d.source}).then(info=>{
       if(id!==token||!['已背','未背','待核实'].includes(info?.status))return;
-      first.bar.append(el('span','tag','考研 · '+info.status));position();
+      head.insertBefore(el('span','tag','考研 · '+info.status),save);position();
     }).catch(()=>{});
     ask('wordInfo',{word:d.source,needIPA:d.uk===undefined}).then(info=>{
       if(id!==token||!info)return;
@@ -260,42 +257,63 @@ function setupLreadSelection(){
       if(Array.isArray(info.ipa))displayIPA(...info.ipa);
       position();
     }).catch(()=>{});
-    const desc=el('div');
-    if(hint){
-      const cardHint=el('div','usageHint');
-      cardHint.append(el('strong','',(hint.example?'常见搭配 · ':'')+hint.phrase),el('div','',hint.meaning));
-      desc.append(cardHint);
+    // Only a match next to the selection can take precedence over dictionary senses.
+    const contextual=hint&&!hint.example;
+    const senses=el('div','senses'),more=el('div','more'),foot=el('div','wordFoot');
+    function collocation(h){
+      const block=el('div','usageHint'),caption=el('div','phrase');
+      caption.append(el('span','',h.example?'常见搭配':'原文搭配'),el('strong','',h.phrase));
+      const [meaning,...detail]=h.meaning.split('。');
+      block.append(caption,el('div','translation',meaning));
+      if(detail.join('。').trim())block.append(el('div','explanation',detail.join('。')));
+      return block;
     }
-    for(const line of d.answer.split('\n')){
+    const lines=d.answer.split('\n').filter(Boolean);
+    for(const [i,line] of lines.entries()){
       const match=/^([a-z]{1,7}\.|[\[【][^\]】]{1,7}[\]】])\s*(.+)$/i.exec(line);
       const item=el('div','meaning');
       if(match)item.append(el('span','part',match[1]));
-      item.append(el('span','',match?match[2]:line));desc.append(item);
+      item.append(el('span','',match?match[2]:line));
+      (contextual||i>=3?more:senses).append(item);
     }
-    if(d.base)desc.append(el('div','muted','原形  '+d.base+'   '+d.meaning));
-    if(example){
-      const eg=el('div','example',example);eg.hidden=true;
-      const ex=button('查看例句','ex','查看例句  ﹀',b=>{eg.hidden=!eg.hidden;b.textContent=eg.hidden?'查看例句  ﹀':'收起例句  ︿';position()});
-      desc.append(ex,eg);
-    }
+    if(d.base)senses.append(el('div','muted','原形  '+d.base+'   '+d.meaning));
+    if(contextual)panel.append(collocation(hint));
+    if(senses.childNodes.length)panel.append(senses);
+    if(hint?.example)more.append(collocation(hint));
+    if(example)more.append(el('div','example',example));
+    if(more.childNodes.length){
+      const label=contextual?(example?'单词本义与原句':'单词本义'):
+        lines.length>3?'更多释义':hint?.example?'常见搭配':'查看原句';
+      more.id='wordDetails';more.hidden=true;
+      const toggle=button(label,'disclose',label,b=>{
+        more.hidden=!more.hidden;
+        b.setAttribute('aria-expanded',String(!more.hidden));position();
+      });
+      toggle.prepend(LreadArt.icon('right'));
+      toggle.setAttribute('aria-controls',more.id);toggle.setAttribute('aria-expanded','false');
+      foot.append(toggle);
+    }else foot.append(el('span','minor','本地词典'));
+    foot.append(copyButton(contextual?hint.meaning:d.answer));
+    panel.append(foot,more);
     const save=button('加入生词本','tool','',async b=>{
       b.disabled=true;
-      try{const ok=await ask('bookmark',{word:d.source,add:!d.saved});if(typeof ok!=='boolean'||ok===d.saved)throw Error();d.saved=ok;draw()}
+      try{const ok=await ask('bookmark',{word:d.source,add:!d.saved});if(typeof ok!=='boolean'||ok===d.saved)throw Error();d.saved=ok;draw();b.classList.toggle('justSaved',ok)}
       catch{status('保存失败，请稍后重试。')}finally{b.disabled=false}
     });
     function draw(){
       save.replaceChildren(LreadSelection.mark(d.saved?'done':'save'));
       save.setAttribute('aria-label',d.saved?'移出生词本':'加入生词本');
+      save.setAttribute('aria-pressed',String(!!d.saved));
       save.title=d.saved?'点击移出本地生词本':'加入本地生词本';save.classList.toggle('saved',d.saved);
     }
     draw();head.insertBefore(save,head.children[1]);
-    lower.append(desc);shell.append(upper,lower);
+    shell.append(panel);
     show('paper',shell);
   }
   function sentenceView(text,ticket){
     const data=[null,null],busy=[false,false],short=text.length<=24&&text.split(/\s+/).length<=3;
     let partial='',progress=null;
-    const {shell}=paper(!short||innerHeight<475);
+    const {shell}=paper('sentence');
     const panels=[el('div','panel lower'),el('div','panel')];
     function color(role){
       if(/补足|补语|表语/.test(role))return 4;
@@ -308,14 +326,14 @@ function setupLreadSelection(){
     }
     function pieceFor({label,value}){
       const piece=el('div','chunk c'+color(label));
-      piece.append(el('span','role',label),el('span','partText',value));
+      piece.append(el('span','partText',value),el('span','role',label));
       return piece;
     }
     function showProgress(){
       const panel=panels[1],chips=panel.querySelector('.chips');
       if(!chips||short){draw(1);return}
       const length=chips.children.length;
-      if(length)chips.lastElementChild.lastElementChild.textContent=progress.parts[length-1].value;
+      if(length)chips.lastElementChild.firstElementChild.textContent=progress.parts[length-1].value;
       for(let i=length;i<progress.parts.length;i++)chips.append(pieceFor(progress.parts[i]));
       panel.querySelector('.remainder').textContent=progress.tail;
       position();
@@ -338,7 +356,6 @@ function setupLreadSelection(){
           else if(d.error&&!data[0]?.error)lex.append(el('span','minor',d.error));
           panel.append(entry,lex);
         }else{
-          if(short&&parts?.length>1)shell.classList.add('compact');
           bar.append(speaker(text,'en'));
           if(parts){
             const chips=el('div','chips');
@@ -355,8 +372,8 @@ function setupLreadSelection(){
           }
         }
       }else if(d?.answer){
-        if(!short)bar.append(speaker(d.answer,'zh'));
         bar.append(copyButton(d.answer));
+        if(!short)bar.append(speaker(d.answer,'zh'));
         panel.append(el('div',d.answer.length>23?'translation long':'translation',d.answer));
       }else if(d?.error){
         bar.append(button('重试翻译','ex','重试',()=>{request(0,false);if(data[1]?.error)request(1,true)}));

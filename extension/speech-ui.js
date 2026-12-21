@@ -34,7 +34,7 @@ const createLightReadPlayer=()=>{
       void chrome.runtime.lastError;
       if(current===job)handle({state:'error',error:'朗读连接已断开，请重试。'});
     });
-    try{port.postMessage({op:'play',text,lang,profile})}
+    try{port.postMessage({op:'play',text,lang,profile,lookup:key==='lookup'})}
     catch{handle({state:'error',error:'朗读启动失败，请重试。'})}
   }
   return {toggle,stop,state:key=>current?.key===key?current.state:'idle'};

@@ -29,6 +29,14 @@ const LreadCore=(()=>{
     if(!list.every(w=>all.includes(w)))throw Error('coverage');
     return {paragraphs,gloss,question};
   }
+  // Keep offsets in the original paragraph so that two clicks on the same
+  // headword can quote different sentences, even with apostrophes or hyphens.
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('en',{granularity:'sentence'}):null;
+  function sentenceAt(text,offset){
+    if(segmenter)return segmenter.segment(text).containing(offset)?.segment.trim()||'';
+    const before=text.slice(0,offset).split(/(?<=[.!?])\s+/).at(-1);
+    return (before+text.slice(offset).split(/(?<=[.!?])\s+/)[0]).trim();
+  }
   function cloze(item) {
     const order=[];
     for(const p of item.paragraphs)for(const word of tokens(p.en)){
@@ -39,5 +47,5 @@ const LreadCore=(()=>{
   function grade(item,guesses){
     return cloze(item).map((word,index)=>({word,correct:normal(guesses[index]||'')===word}));
   }
-  return Object.freeze({normal,words,parse,pieces,tokens,cloze,grade});
+  return Object.freeze({normal,words,parse,pieces,tokens,cloze,grade,sentenceAt});
 })();
