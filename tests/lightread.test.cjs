@@ -900,6 +900,93 @@ test('The rising ASCII strip covers tall results, draws again only on growth and
   stop();assert.equal(attached,0);
 });
 
+test('The word and sentence cards share a validated local theme and do not need a provider',async()=>{
+  for(const [pref,expected] of [[undefined,'mix'],['print','print'],['graph','graph'],['mix','mix'],['invalid','mix'],[{},'mix']]){
+    const m=mock({pref:{cardStyle:pref}}),send=m.events.at(-1);
+    const ask=op=>new Promise(resolve=>send({to:'worker',...op},fixture,resolve));
+    const local=m.cx.chrome.storage.local,read=local.get;
+    let reads=0;
+    local.get=async query=>{reads++;return read(query)};
+    const word=await ask({op:'read',value:'flange',localOnly:true,quick:true});
+    assert.equal(word.cardStyle,expected);
+    assert.equal(reads,1);
+    assert.equal(word.cardGlass,true);
+    assert.deepEqual(structuredClone(await ask({op:'cardAppearance'})),{cardStyle:expected,cardGlass:true});
+    assert.equal(m.calls.length,0);
+  }
+});
+
+test('Glass is independent of print style, stays local and does not add a lookup round trip',async()=>{
+  for(const pref of [true,false,'false',null,{}]){
+    const m=mock({pref:{cardStyle:'print',cardGlass:pref,online:false,unrelated:'keep local'}}),send=m.events.at(-1);
+    const ask=op=>new Promise(resolve=>send({to:'worker',...op},fixture,resolve));
+    const appearance={cardStyle:'print',cardGlass:pref!==false};
+    assert.deepEqual(structuredClone(await ask({op:'cardAppearance'})),appearance);
+    const word=await ask({op:'read',value:'flange',localOnly:true,quick:true});
+    assert.equal(word.cardGlass,appearance.cardGlass);
+    assert.equal(word.cardStyle,'print');
+    assert.equal('unrelated' in word,false);
+    const normal=await m.cx.result('window');
+    assert.equal('cardGlass' in normal,false);
+    assert.equal(m.calls.length,0);
+  }
+});
+
+test('The popup restores the last saved grid if a change fails and writes no other settings',async()=>{
+  const elements=Object.fromEntries([...source('popup.html').matchAll(/ id="([^"]+)"/g)].map(([,id])=>
+    [id,{append:noop,setAttribute:noop,hidden:id==='book'||id==='answer'}]));
+  let fail=false;
+  const saved=[];
+  const cx={...env(),createLightReadPlayer:()=>({stop:noop}),LreadArt:popupArt,
+    vault:{has:async()=>false,speech:{has:async()=>false}},window:{addEventListener:noop},
+    document:{getElementById:id=>elements[id]},
+    chrome:{storage:{local:{get:async d=>d.cardStyle?{...d,cardStyle:'graph'}:d,getKeys:async()=>[],
+      set:async d=>{if(fail)throw Error();saved.push(structuredClone(d))}},onChanged:{addListener:noop}},
+      runtime:{id:'example'},tabs:{},commands:{getAll:async()=>[]}}};
+  vm.runInNewContext(['words.js','client.js','voice-config.js','popup.js'].map(source).join('\n'),cx);
+  await tick();
+  const el=elements.cardStyle;
+  assert.equal(el.value,'graph');
+  el.value='print';await el.onchange();
+  fail=true;el.value='mix';await el.onchange();
+  assert.equal(el.value,'print');assert.equal(el.disabled,false);
+  assert.deepEqual(saved,[{cardStyle:'print'}]);assert.match(elements.message.textContent,/未保存/);
+  const glass=elements.cardGlass;
+  assert.equal(glass.checked,true);
+  fail=false;glass.checked=false;await glass.onchange();
+  assert.equal(el.value,'print');assert.equal(glass.checked,false);
+  fail=true;glass.checked=true;await glass.onchange();
+  assert.equal(glass.checked,false);assert.equal(glass.disabled,false);
+  assert.deepEqual(saved,[{cardStyle:'print'},{cardGlass:false}]);
+  assert.match(elements.message.textContent,/未保存/);
+});
+
+test('The mesh is a seamless loop and its motion can be stopped and released',()=>{
+  const motions=[],paths=[];
+  const cx=vm.createContext({CSS:{supports:()=>true},document:{createElementNS:()=>({
+    setAttribute:noop,append:noop,
+    animate(keys,opts){
+      paths.push(keys);
+      assert.equal(opts.iterations,Infinity);
+      const job={currentTime:5,play(){this.playing=true},pause(){this.playing=false},cancel(){this.cancelled=true}};
+      motions.push(job);return job;
+    }
+  })}});
+  const art=vm.runInContext(source('selection-art.js')+'\nLreadSelection',cx);
+  const wash={append:noop,getAnimations:()=>motions};
+  art.surface(wash,true,true);art.surface(wash,false,true);
+  assert.equal(motions.length,3);
+  for(const frames of paths){
+    assert.equal(frames[0].d,frames.at(-1).d);
+    assert.notEqual(frames[0].d,frames[1].d);
+    assert.ok(frames.every(f=>!f.d.includes('NaN')&&f.d.split('C').length===frames[0].d.split('C').length));
+  }
+  assert.ok(motions.every(m=>!m.playing));
+  art.setPaused(wash,false);assert.ok(motions.every(m=>m.playing));
+  art.setPaused(wash,true);assert.ok(motions.every(m=>!m.playing&&m.currentTime===5));
+  art.release(wash);assert.ok(motions.every(m=>m.cancelled));
+});
+
 test('Edge and Ego Lite open the correct browser settings without extra permissions',async()=>{
   for(const [nav,scheme] of [
     [{userAgentData:{brands:[{brand:'Microsoft Edge'}]}},'edge'],

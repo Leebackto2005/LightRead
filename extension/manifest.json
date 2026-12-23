@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lread",
-  "version": "1.7.0",
+  "version": "1.7.2",
   "description": "划选英文单词或句子，查看释义、成分和翻译。支持词文串学、双语阅读、填空复习、MiniMax 朗读及离线图片识别。",
   "icons": {
     "16": "icons/16.png",

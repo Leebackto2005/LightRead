@@ -35,6 +35,19 @@
 <button type="button" id="moreWords" hidden>显示更多生词</button>
 </section>
 <section id="preferences" hidden>
+<div class="row cardChoice">
+  <label for="cardStyle">划词卡外观</label>
+  <select id="cardStyle" aria-describedby="styleNote" disabled>
+    <option value="mix">01 + 05　方格套印</option>
+    <option value="graph">01　玫红方格</option>
+    <option value="print">05　双色套印</option>
+  </select>
+</div>
+<div class="row">
+  <label for="cardGlass">虚浮玻璃</label>
+  <input id="cardGlass" type="checkbox" role="switch" aria-describedby="styleNote" disabled>
+</div>
+<p class="hint" id="styleNote">关闭玻璃可恢复纸面。下次划词时生效。</p>
 <div class="row"><label for="online">DeepSeek 句子翻译</label><input id="online" type="checkbox" role="switch"></div>
 <div class="row"><label for="autoStudy">自动标注句子成分</label><input id="autoStudy" type="checkbox" role="switch"></div>
 <details id="config" name="keys"><summary>DeepSeek 密钥 <span id="keyState"></span></summary>
@@ -59,7 +72,7 @@
 <div role="status" id="message"></div>
 <button id="settings" aria-expanded="false" aria-controls="preferences" type="button">
   <span id="settingsIcon" aria-hidden="true"></span><span id="settingsText">设置与用量</span>
-  <small>翻译 · 语音 · API</small><span id="chevron" aria-hidden="true"></span>
+  <small>外观 · 翻译 · 语音 · API</small><span id="chevron" aria-hidden="true"></span>
 </button>
 </main>
 <script src="reader-art.js"></script><script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>

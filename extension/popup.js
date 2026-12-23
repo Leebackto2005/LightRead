@@ -28,7 +28,31 @@ $('options').onclick=async()=>{
 };
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&changes.speechProfile){preview.stop();showVoice()}
+  if(area==='local'&&changes.cardStyle)theme.show(changes.cardStyle.newValue);
+  if(area==='local'&&changes.cardGlass)glass.show(changes.cardGlass.newValue);
 });
+// Appearance changes never run the handler that stops live translation.
+function appearanceSetting(key,property,normalize){
+  const input=$(key);
+  let saved;
+  function show(value){
+    saved=normalize(value);
+    input[property]=saved;
+  }
+  input.onchange=async()=>{
+    const value=normalize(input[property]);
+    input.disabled=true;
+    try{
+      await chrome.storage.local.set({[key]:value});
+      show(value);say('');
+    }catch{
+      show(saved);say('外观未保存，请重新选择。');
+    }finally{input.disabled=false}
+  };
+  return {show,init(value){show(value);input.disabled=false}};
+}
+const theme=appearanceSetting('cardStyle','value',v=>v==='graph'||v==='print'?v:'mix');
+const glass=appearanceSetting('cardGlass','checked',v=>v!==false);
 // Edge and Ego Lite share the extension APIs, but expose different settings URLs.
 function extensionSettings(nav=globalThis.navigator){
   const isEdge=nav?.userAgentData?.brands?.some(b=>b.brand==='Microsoft Edge')||
@@ -278,7 +302,8 @@ $('forgetSpeech').onclick=async()=>{
 window.addEventListener('pagehide',()=>{manual.close();preview.stop(true)});
 $('capture').onclick=async()=>{if(await ask('start'))window.close();else say('请在普通网页上刷新一次，再试框选。')};
 (async()=>{
-  const prefs=await chrome.storage.local.get({enabled:true,online:true,autoStudy:true,speech:true});
+  const {cardStyle,cardGlass,...prefs}=await chrome.storage.local.get({enabled:true,online:true,autoStudy:true,speech:true,cardStyle:'mix',cardGlass:true});
+  theme.init(cardStyle);glass.init(cardGlass);
   for(const [k,v] of Object.entries(prefs)){
     $(k).checked=v;
     $(k).onchange=async()=>{

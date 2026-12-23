@@ -66,6 +66,9 @@ nav .on{color:#2d4111;font-weight:600;border-color:var(--moss)}
 .remove,#forgetSpeech,#forget{font-size:12px;color:#93432e;flex-shrink:0}
 #moreWords{width:100%;padding:8px 0}
 .row{min-height:35px}
+#cardStyle{font:inherit;color:#61283c;padding:5px 8px;background:#fff8f6;border:1px solid #d3acb2;border-radius:7px;cursor:pointer}
+#cardStyle:focus-visible{outline:2px solid #ad164e;outline-offset:2px}
+#preferences #styleNote{margin:4px 0 7px;padding-bottom:9px;border-bottom:1px solid var(--line)}
 details{padding:9px 0;border-block:1px solid var(--line);margin-top:6px}
 details[open] summary{color:var(--moss);font-weight:600}
 #keyState,#speechKeyState{float:right;color:var(--moss);font-size:12px}

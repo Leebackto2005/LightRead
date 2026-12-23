@@ -30,6 +30,12 @@ function claim(map,id){
   return pending?.until>Date.now()?pending.value:null;
 }
 const settings=()=>chrome.storage.local.get({enabled:true,online:true,autoStudy:true,speech:true});
+// Only these two presentation values may travel to the card. Keep them out of provider requests.
+const appearanceDefaults={cardStyle:'mix',cardGlass:true};
+const cardAppearance=({cardStyle,cardGlass})=>({
+  cardStyle:cardStyle==='graph'||cardStyle==='print'?cardStyle:'mix',
+  cardGlass:cardGlass!==false
+});
 chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}).catch(()=>{});
 // Retain only a bounded set of immutable local files. Never pin failed reads.
 async function localTable(store,path,limit,binary=false){
@@ -205,12 +211,16 @@ function classify(value) {
 async function result(value,analysis=false,reader={}){
   const item=classify(value);
   const pref=item.word
-    ?await chrome.storage.local.get({enabled:true,[entryId(item.word)]:null})
+    ?await chrome.storage.local.get({enabled:true,...appearanceDefaults,[entryId(item.word)]:null})
     :await settings();
   if(!pref.enabled||reader.signal?.aborted)return {hide:true};
   if(analysis&&reader.auto&&!pref.autoStudy)return {skip:true};
   if(item.error)return item;
-  if(item.word)return wordCard(item.word,reader.quick===true,pref);
+  if(item.word){
+    const word=await wordCard(item.word,reader.quick===true,pref);
+    if(reader.quick===true)Object.assign(word,cardAppearance(pref));
+    return word;
+  }
   if(!pref.online)return err('已关闭在线翻译。可以在Lread图标中重新开启。');
   const text=item.text,tag=(analysis?'study:':'trans:')+text;
   const cached=cache.get(tag);
@@ -368,6 +378,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     }
     if(msg.op==='voices'&&editor)return LightReadTTS.listVoices();
     if(msg.op==='ready'&&reading)return {protocol:2};
+    if(msg.op==='cardAppearance'&&reading)return cardAppearance(await chrome.storage.local.get(appearanceDefaults));
     if(msg.op==='read'&&reading){
       if(msg.localOnly===true&&!classify(msg.value).word)return err('请划选一个完整英文单词。');
       return result(msg.value,msg.analysis===true,{quick:msg.quick===true});

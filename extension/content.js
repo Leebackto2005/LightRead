@@ -76,13 +76,14 @@ function setupLreadSelection(){
     '.card{width:min(360px,calc(100vw - 20px));max-height:min(78vh,600px);overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:13px;box-shadow:0 12px 36px #131c2421,0 2px 6px #131c2410,0 0 0 1px #1a212608;padding:18px 20px 20px;user-select:text;}'+
     '.notice{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;color:#435e23;background:#fffaf0}.notice .error{color:#883429}.x{font:22px/1 Arial;width:30px;height:30px;border-radius:6px;flex:none}'+
     '.veil{inset:0;cursor:crosshair;user-select:none;touch-action:none;background:#25391426}.mask{position:absolute;display:none;border:2px solid #9ec641;box-shadow:0 0 0 50000px #17261154}.tip{position:absolute;top:24px;left:50%;transform:translateX(-50%);background:#283919ed;border-radius:24px;color:white;padding:10px 20px;font-size:14px;white-space:nowrap}.veil>*{pointer-events:none}';
-  let host,shadow,card,token=0,boxing=false,anchor,selectionTimer,detachArt;
+  let host,shadow,card,token=0,boxing=false,anchor,selectionTimer,detachArt,detachMotion;
   const player=createLightReadPlayer();
   const client=createLightReadText(),fetchSentence=client.read;
   const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
   function close(){
     player.stop(true);token++;
     detachArt?.();detachArt=null;
+    detachMotion?.();detachMotion=null;
     if(frame){cancelAnimationFrame(frame);frame=0}
     client.close();
     cancelSelection();host?.remove();host=shadow=card=anchor=null;boxing=false;
@@ -190,27 +191,60 @@ function setupLreadSelection(){
     if(line.length<word.length+5||line.length>420||!/^[^<>{}]+$/.test(line))return '';
     return LRWords.clean(line);
   }
-  function paper(kind){
+  let lastStyle='mix',lastGlass=true;
+  function paper(kind,appearance){
     const shell=el('div','sheet '+kind);
     const head=el('div','head'),wash=el('div','wash'),logo=el('div','logo');
     logo.setAttribute('aria-label','Lread');logo.append(LreadArt.brand());wash.setAttribute('aria-hidden','true');
-    let paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pause=button('暂停动画','tool','',()=>{paused=!paused;shell.classList.add('motion');state()});
+    const preference=matchMedia('(prefers-reduced-motion: reduce)');
+    let paused=preference.matches;
+    const pause=button('暂停动画','tool','',()=>{paused=!paused;state()});
     function state(){
       shell.classList.toggle('paused',paused);
+      shell.classList.toggle('motion',!paused);
+      if(paused)shell.classList.add('settled');
+      LreadSelection.setPaused(wash,paused);
       const name=paused?'继续动画':'暂停动画';
       pause.setAttribute('aria-label',name);pause.title=name;
       pause.setAttribute('aria-pressed',String(paused));
       pause.replaceChildren(LreadSelection.mark(paused?'play':'pause',2));
     }
+    function reduce(){paused=preference.matches;state()}
+    preference.addEventListener('change',reduce);
+    detachMotion=()=>{
+      preference.removeEventListener('change',reduce);
+      LreadSelection.release(wash);
+    };
     const x=button('关闭 Lread','tool','',close);x.append(LreadSelection.mark('close',2));
     state();head.append(logo,pause,x);
     shell.append(wash,head);
-    // Never put a canvas on an ordinary page until a selection has yielded a card.
-    requestAnimationFrame(()=>{
-      if(!shell.isConnected)return;
-      try{detachArt=LreadSelection.scatter(wash)}catch{}
-    });
+    // A word carries the style with its lookup. Never block translation on a preference.
+    function applyStyle({cardStyle,cardGlass}){
+      const name=cardStyle==='print'||cardStyle==='graph'?cardStyle:'mix';
+      lastGlass=cardGlass!==false;
+      shell.classList.toggle('glass',lastGlass);
+      if(shell.dataset.style===name)return;
+      lastStyle=name;shell.dataset.style=name;
+      const field=LreadSelection.background(wash);
+      detachArt?.();detachArt=null;
+      // Give text the first paint. The mesh and the cached glyph tile are
+      // independent, and an old selection can disappear between any two frames.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!field.isConnected)return;
+        try{LreadSelection.surface(wash,name==='graph',paused)}catch{}
+        requestAnimationFrame(()=>{
+          if(!field.isConnected)return;
+          try{detachArt=LreadSelection.scatter(field,name)}catch{}
+        });
+      }));
+    }
+    applyStyle(appearance||{cardStyle:lastStyle,cardGlass:lastGlass});
+    if(kind==='sentence')ask('cardAppearance').then(value=>{
+      if(!shell.isConnected||typeof value?.cardStyle!=='string')return;
+      const changed=value.cardStyle!==lastStyle;
+      applyStyle(value);
+      if(changed)position();
+    }).catch(()=>{});
     return {shell,head};
   }
   function header(i,label,credit=''){
@@ -227,11 +261,16 @@ function setupLreadSelection(){
     });
     b.append(LreadSelection.mark('copy',2.1),label);return b;
   }
+  function term(text){
+    const word=el('strong','term',text),ink=el('span','imprint');
+    ink.setAttribute('aria-hidden','true');ink.dataset.ink=text;
+    word.append(ink);return word;
+  }
   function wordView(d,example,hint){
-    const {shell,head}=paper('word'),panel=el('div','panel');
+    const {shell,head}=paper('word',d),panel=el('div','panel');
     const heading=el('div','entry'),row=el('div','lex'),pronounce=el('div','phon');
     pronounce.append(row,speaker(d.source,'word'));
-    heading.append(el('strong','term',d.source),pronounce);
+    heading.append(term(d.source),pronounce);
     panel.append(heading);
     const id=token;
     function displayIPA(uk,us){
@@ -314,6 +353,9 @@ function setupLreadSelection(){
     const data=[null,null],busy=[false,false],short=text.length<=24&&text.split(/\s+/).length<=3;
     let partial='',progress=null;
     const {shell}=paper('sentence');
+    if(text.length>50)shell.classList.add('longSentence');
+    // Reuse the source term as an analysis arrives so it only receives one imprint.
+    const sourceTerm=short?term(text):null;
     const panels=[el('div','panel lower'),el('div','panel')];
     function color(role){
       if(/补足|补语|表语/.test(role))return 4;
@@ -342,13 +384,15 @@ function setupLreadSelection(){
       if(ticket!==token)return;
       const d=data[i],panel=panels[i];
       const {top,title,bar}=header(i?1:2,i?'句子成分':'中文翻译',i?'':'DeepSeek');
+      if(i&&sourceTerm?.isConnected)shell.classList.add('settled');
+      if(i&&panel.querySelector('.chips'))shell.classList.add('ruled');
       panel.replaceChildren(top);
       if(i){
         if(d?.skip||d?.error)bar.append(button('分析句子成分','ex',d.skip?'分析成分':'重新分析',()=>request(1,false)));
         const parts=Array.isArray(d?.answer)?d.answer:progress?.parts;
         if(short&&(!parts||parts.length<=1)){
           const entry=el('div','entry'),lex=el('div','lex');
-          entry.append(el('strong','term',text));
+          entry.append(sourceTerm);
           entry.append(speaker(text,'en'));
           const [label,code]=LreadSelection.identify(text,parts?.[0]);
           if(parts?.length){lex.append(el('span','tag',label));if(code)lex.append(el('span','',code))}
