@@ -1,5 +1,6 @@
-importScripts('words.js','vault.js','vocab.js','syntax.js','voice-config.js','usage.js','stream.js','tts.js','study-core.js','exam.js','study-topics.js','study-ai.js');
+importScripts('words.js','vault.js','vocab.js','syntax.js','voice-config.js','usage.js','stream.js','tts.js','study-core.js','exam.js','study-topics.js','study-ai.js','updates.js');
 
+importScripts('daily-reader.js');
 // A trusted selection may query just the selected word. No study list enters a page message.
 let examIndex,examUntil=0;
 function loadExam(force=false){
@@ -37,6 +38,7 @@ const cardAppearance=({cardStyle,cardGlass})=>({
   cardGlass:cardGlass!==false
 });
 chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}).catch(()=>{});
+LreadUpdates.start();
 // Retain only a bounded set of immutable local files. Never pin failed reads.
 async function localTable(store,path,limit,binary=false){
   let task=store.get(path);
@@ -347,6 +349,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   const reading=web||study;
   if(!internal&&!web&&!editor&&!study)return;
   const respond=async()=>{
+    if(internal&&msg.op==='updates')return LreadUpdates.command(msg);
     if(web&&allowedSite(sender.url)){
       if(msg.op==='openReader'){
         await chrome.tabs.create({url:chrome.runtime.getURL('study.html')+'#mine'});return true;
@@ -356,9 +359,23 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
         return data?.total?{ticket:reserve(invitations,sender.tab.id)}:{available:false};
       }
     }
+    if(study&&sender.tab&&sender.documentId&&['dailySync','dailyGroup'].includes(msg.op)){
+      if(sender.frameId!==0){
+        const id='lreadVerified:'+sender.documentId;
+        if((await chrome.storage.session.get(id))[id]!==sender.tab.id)return {hide:true,unsupported:true};
+      }
+      if(msg.op==='dailySync'){
+        const result=await LreadDaily.update();
+        if(result.book)examIndex=null;
+        return result;
+      }
+      return LreadDaily.open(msg.index,msg.date,msg.retry===true);
+    }
     if(study&&sender.tab&&sender.frameId>0&&msg.op==='verifyReader'){
       const tabId=claim(invitations,msg.ticket);
-      return {valid:Number.isInteger(tabId)&&tabId===sender.tab.id};
+      const valid=Number.isInteger(tabId)&&tabId===sender.tab.id;
+      if(valid&&sender.documentId)await chrome.storage.session.set({['lreadVerified:'+sender.documentId]:tabId});
+      return {valid};
     }
     if(study&&sender.frameId>0&&msg.op==='openCompose'){
       const list=Array.isArray(msg.words)&&!msg.words.length?[]:LreadCore.words(msg.words);

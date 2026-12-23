@@ -47,7 +47,7 @@ function mock({pref={},reply=demo,route,player,has=true}={}){
       return {status:200,ok:true,json:async()=>reply};
     }
   });
-  vm.runInContext(['words.js','syntax.js','vocab.js','voice-config.js','usage.js','stream.js','tts.js','study-core.js','exam.js','study-topics.js','study-ai.js','worker.js'].map(source).join('\n'),cx);
+  vm.runInContext(['words.js','syntax.js','vocab.js','voice-config.js','usage.js','stream.js','tts.js','study-core.js','exam.js','study-topics.js','study-ai.js','updates.js','worker.js'].map(source).join('\n'),cx);
   const api=vm.runInContext('LightReadTTS',cx);
   function port(sender=fixture){
     let message,closed;
@@ -63,10 +63,13 @@ function mock({pref={},reply=demo,route,player,has=true}={}){
   return {cx,port,api,calls,posted,prefs,events,listeners};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-test('Manifest loads each source file, only two external hosts',()=>{
+test('Manifest loads local scripts, keeps two host grants and scopes the update request',()=>{
   const m=JSON.parse(source('manifest.json'));
   assert.equal(m.manifest_version,3);
   assert.deepEqual(m.host_permissions,['https://api.deepseek.com/*','https://api.minimaxi.com/*']);
+  assert.deepEqual([...m.permissions].sort(),['activeTab','alarms','nativeMessaging','offscreen','storage']);
+  const external=m.content_security_policy.extension_pages.match(/https:\/\/[^; ]+/g);
+  assert.deepEqual(external,['https://api.deepseek.com','https://api.minimaxi.com','https://api.github.com/repos/Leebackto2005/LightRead/releases/latest']);
   for(const f of [...m.content_scripts[0].js,m.background.service_worker,m.action.default_popup])assert.ok(source(f).length);
   for(const f of readdirSync(root).filter(n=>n.endsWith('.js')))new vm.Script(source(f),{filename:f});
   for(const f of ['popup.html','offscreen.html',m.options_ui.page]){
@@ -1042,4 +1045,139 @@ test('Only a deliberate popup headword action speaks a single English word inste
   assert.equal(m.calls.length,1);
   assert.equal(m.calls[0].body.text,'flange');
   assert.equal(m.calls[0].body.language_boost,'English');
+});
+
+const updateKey='lreadUpdatesV1',updateAlarm='lread.checkUpdates';
+const updateRoot='https://github.com/Leebackto2005/LightRead/releases/';
+function published(v='1.10.0'){
+  return {tag_name:'v'+v,draft:false,prerelease:false,html_url:updateRoot+'tag/v'+v,
+    assets:[{name:'Lread.zip',state:'uploaded',size:1234,browser_download_url:updateRoot+'download/v'+v+'/Lread.zip'}]};
+}
+function updateMock(current='1.9.9',saved={}){
+  const m={current,now:1800000000000,saved,calls:[],badge:'',alarms:new Map(),result:()=>Response.json(published())};
+  const event=k=>({addListener:cb=>{m[k]=cb}});
+  const chrome={
+    runtime:{getManifest:()=>({version:m.current,action:{default_title:'Lread'}}),
+      onStartup:event('startup'),onInstalled:event('installed')},
+    alarms:{onAlarm:event('alarm'),get:async k=>m.alarms.get(k),
+      clear:async k=>m.alarms.delete(k),create:async(k,a)=>m.alarms.set(k,{name:k,scheduledTime:a.when})},
+    action:{setBadgeText:async({text})=>{m.badge=text},setBadgeBackgroundColor:async()=>{},
+      setTitle:async({title})=>{m.title=title}},
+    storage:{local:{get:async k=>({[k]:structuredClone(m.saved)}),
+      set:async data=>{m.saved=structuredClone(data[updateKey])}}}
+  };
+  const provider=vm.runInNewContext(source('updates.js')+'\nLreadUpdates',{
+    ...env(),chrome,Date:class extends Date{static now(){return m.now}},
+    fetch:async(url,options)=>{m.calls.push({url,options});return m.result(options)}
+  });
+  m.start=provider.start;
+  m.run=(action,params)=>provider.command({action,...params});
+  m.minutes=()=>Math.round((m.alarms.get(updateAlarm).scheduledTime-m.now)/60000);
+  m.fire=async()=>{
+    const a=m.alarms.get(updateAlarm);
+    m.now=a.scheduledTime;m.alarms.delete(updateAlarm);m.alarm(a);await tick();
+  };
+  return m;
+}
+test('Update checks use one anonymous GitHub request and compare version components numerically',async()=>{
+  const m=updateMock();
+  const [a,b]=await Promise.all([m.run('check'),m.run('check')]);
+  assert.deepEqual(a,b);assert.equal(m.calls.length,1);
+  const {url,options}=m.calls[0];
+  assert.equal(url,'https://api.github.com/repos/Leebackto2005/LightRead/releases/latest');
+  assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');
+  assert.equal(options.redirect,'error');assert.equal(options.body,undefined);assert.equal(options.headers,undefined);
+  assert.equal(a.available,true);assert.equal(a.url,updateRoot+'download/v1.10.0/Lread.zip');
+  assert.equal(a.notes,updateRoot+'tag/v1.10.0');assert.equal(m.badge,'新');assert.equal(m.minutes(),360);
+  for(const current of ['1.10.0','1.10.1','2.0.0']){
+    m.current=current;
+    const s=await m.run('check');
+    assert.equal(s.available,false);assert.equal(s.url,'');assert.equal(m.badge,'');assert.equal(m.title,'Lread');
+  }
+});
+test('Private, partial or foreign release assets never yield a download URL',async()=>{
+  const m=updateMock();
+  for(const change of [
+    x=>x.draft=true,x=>x.prerelease=true,x=>x.tag_name='v1.11.0',x=>x.html_url='https://example.org/',
+    x=>x.assets=[],x=>x.assets.push(x.assets[0]),x=>x.assets[0].state='new',x=>x.assets[0].size=0,
+    x=>x.assets[0].browser_download_url='https://example.org/Lread.zip',
+    x=>x.assets[0].browser_download_url+='?redirect=other',x=>x.assets[0].name='Source code.zip',
+    ...['1.10.1-beta','1.10','1.11.2.3','01.10.0','70000.0.0','1.10.2/../other'].map(v=>x=>Object.assign(x,published(v)))
+  ]){
+    const data=published();change(data);m.result=()=>Response.json(data);
+    const r=await m.run('check');
+    assert.equal(r.error,'release');assert.equal(r.url,'');assert.equal(m.badge,'');
+  }
+  m.result=()=>Response.json(published());await m.run('check');
+  m.result=()=>new Response(null,{status:404});
+  assert.equal((await m.run('check')).available,false);assert.equal(m.badge,'');
+});
+test('Overlapping install/startup, unrelated alarms and worker restarts respect the persisted schedule',async()=>{
+  const m=updateMock();m.start();m.installed();m.startup();await tick();
+  assert.equal(m.calls.length,1);assert.equal(m.alarms.size,1);assert.equal(m.minutes(),360);
+  m.now+=60000;m.alarm({name:'unrelated'});m.startup();await tick();
+  assert.equal(m.calls.length,1);assert.equal(m.minutes(),359);
+  const restart=updateMock(m.current,m.saved);restart.now=m.now;restart.start();await tick();
+  assert.equal(restart.calls.length,0);assert.equal(restart.minutes(),359);assert.equal(restart.badge,'新');
+  await restart.fire();assert.equal(restart.calls.length,1);assert.equal(restart.minutes(),360);
+  restart.current='1.10.0';restart.installed();await tick();
+  assert.equal(restart.badge,'');assert.equal(restart.calls.length,1);
+});
+test('Skip applies to the exact release only and manual checks still return its download',async()=>{
+  const m=updateMock();await m.run('check');
+  assert.equal((await m.run('skip',{version:'1.9.5'})).skipped,false);
+  await m.run('skip',{version:'1.10.0'});assert.equal(m.badge,'');
+  const reboot=updateMock(m.current,m.saved);reboot.start();await tick();
+  const s=await reboot.run('check');
+  assert.equal(s.skipped,true);assert.ok(s.url);assert.equal(reboot.badge,'');
+  reboot.result=()=>Response.json(published('1.10.1'));await reboot.fire();
+  assert.equal(reboot.badge,'新');assert.equal(reboot.saved.skip,'');assert.equal(reboot.saved.latest,'1.10.1');
+});
+test('Disabling checks cancels in-flight background work, clears alarms and keeps manual checks available',async()=>{
+  const m=updateMock();
+  m.result=({signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error())));
+  m.start();await tick();
+  assert.equal(m.calls.length,1);await m.run('automatic',{enabled:false});await tick();
+  assert.ok(m.calls[0].options.signal.aborted);assert.equal(m.alarms.size,0);assert.equal(m.saved.error,'');
+  m.startup();m.installed();await tick();assert.equal(m.calls.length,1);
+  m.result=()=>Response.json(published());
+  assert.equal((await m.run('check')).available,true);
+  assert.equal(m.badge,'');assert.equal(m.alarms.size,0);assert.equal(m.saved.enabled,false);
+  await m.run('automatic',{enabled:true});await tick();
+  assert.equal(m.badge,'新');assert.equal(m.minutes(),360);assert.equal(m.calls.length,2);
+});
+test('Network failures retry with backoff, keep a verified update, and recover on success',async()=>{
+  const m=updateMock();m.start();await tick();
+  const old=m.saved.checkedAt;m.result=()=>{throw Error('offline')};
+  for(const minutes of [15,30,60,120,240,360,360]){
+    await m.fire();assert.equal(m.minutes(),minutes);assert.equal(m.saved.checkedAt,old);
+    assert.equal(m.saved.error,'network');assert.equal(m.badge,'新');
+    assert.equal((await m.run('status')).url,updateRoot+'download/v1.10.0/Lread.zip');
+  }
+  m.result=()=>Response.json(published('1.10.2'));await m.fire();
+  assert.equal(m.saved.failures,0);assert.equal(m.saved.error,'');assert.equal(m.saved.latest,'1.10.2');
+});
+test('GitHub rate limits block both manual and scheduled requests until the retry window',async()=>{
+  for(const status of [403,429]){
+    const m=updateMock();m.start();
+    const reset=(m.now+2400000)/1000;
+    m.result=()=>new Response(null,{status,headers:status===403?
+      {'x-ratelimit-remaining':'0','x-ratelimit-reset':String(reset)}:{'retry-after':'2400'}});
+    await tick();assert.equal(m.minutes(),40);
+    assert.equal((await m.run('check')).error,'limited');assert.equal(m.calls.length,1);
+    m.result=()=>Response.json(published());await m.fire();assert.equal(m.calls.length,2);
+    assert.equal(m.saved.retryAt,0);assert.equal(m.minutes(),360);
+  }
+});
+test('Only Lread popup messages can manage updates or initiate a manual check',async()=>{
+  const m=mock();m.cx.chrome.runtime.getManifest=()=>({version:'1.9.9',action:{default_title:'Lread'}});
+  const msg={op:'updates',action:'automatic',enabled:false};
+  for(const sender of [fixture,{...fixture,url:extensionPage('study.html')},{...fixture,url:extensionPage('options.html')}]){
+    assert.equal((await askWorker(m,msg,sender)).unsupported,true);
+    assert.equal((await askWorker(m,{...msg,action:'check'},sender)).unsupported,true);
+  }
+  assert.equal(m.prefs[updateKey],undefined);assert.equal(m.calls.length,0);
+  const popup={id:'example',url:extensionPage('popup.html')};
+  assert.equal((await askWorker(m,msg,popup)).enabled,false);assert.equal(m.prefs[updateKey].enabled,false);
+  assert.equal((await askWorker(m,{...msg,action:'status'},popup)).current,'1.9.9');
 });

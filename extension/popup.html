@@ -9,6 +9,23 @@
   <button id="wordsTab" aria-pressed="false">生词本 <span id="count"></span></button>
   <button type="button" id="studyTab" title="在新标签页打开词文串学">词文串学 ↗</button>
 </nav>
+<section id="updateBanner" aria-label="可用的插件更新" hidden>
+  <div class="row updateLead">
+    <div><strong id="newVersion"></strong><span id="updateFrom"></span></div>
+    <a id="updateDownload" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载更新
+    </a>
+  </div>
+  <div class="links updateLinks">
+    <a id="updateNotes" target="_blank" rel="noopener noreferrer">GitHub 更新说明 ↗</a>
+    <button id="updateSkip" type="button">跳过此版</button>
+  </div>
+  <details id="updateInstall">
+    <summary>下载后如何更新</summary>
+    <p>将 ZIP 解压到原插件目录，覆盖同名文件并保留个人文件。重新加载后请刷新原网页。</p>
+    <button type="button" id="updateReload">已覆盖文件，重新加载插件</button>
+  </details>
+</section>
 <section id="home">
 <div id="access" role="status" hidden><span id="accessText"></span> <button type="button" id="manageSite">查看网站权限</button></div>
 <form id="lookupForm">
@@ -35,6 +52,16 @@
 <button type="button" id="moreWords" hidden>显示更多生词</button>
 </section>
 <section id="preferences" hidden>
+<section class="updatePreferences" aria-label="插件更新">
+  <div class="row updateVersionRow">
+    <strong>插件更新 <span id="installedVersion"></span></strong>
+    <button id="updateCheck" type="button"><span id="updateIcon" aria-hidden="true"></span><span id="checkLabel">检查更新</span></button>
+  </div>
+  <div id="updateStatus" role="status" aria-live="polite"></div>
+  <a id="updateRecovery" href="https://github.com/Leebackto2005/LightRead/releases/latest" target="_blank" rel="noopener noreferrer" hidden>打开 GitHub 发布页 ↗</a>
+  <div class="row"><label for="autoUpdates">自动检查更新</label><input id="autoUpdates" type="checkbox" role="switch" aria-describedby="updatePolicy" disabled></div>
+  <div id="updatePolicy">每 6 小时检查 GitHub 正式版，点击后才下载。</div>
+</section>
 <div class="row cardChoice">
   <label for="cardStyle">划词卡外观</label>
   <select id="cardStyle" aria-describedby="styleNote" disabled>
@@ -72,7 +99,7 @@
 <div role="status" id="message"></div>
 <button id="settings" aria-expanded="false" aria-controls="preferences" type="button">
   <span id="settingsIcon" aria-hidden="true"></span><span id="settingsText">设置与用量</span>
-  <small>外观 · 翻译 · 语音 · API</small><span id="chevron" aria-hidden="true"></span>
+  <small>更新 · 外观 · 翻译 · 语音</small><span id="chevron" aria-hidden="true"></span>
 </button>
 </main>
-<script src="reader-art.js"></script><script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script></body></html>
+<script src="reader-art.js"></script><script src="words.js"></script><script src="client.js"></script><script src="voice-config.js"></script><script src="vault.js"></script><script src="speech-ui.js"></script><script src="popup.js"></script><script src="update-ui.js"></script></body></html>

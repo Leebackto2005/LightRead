@@ -91,6 +91,11 @@ progress::-webkit-progress-value {background:var(--violet);border-radius:2px}
 #setShelf:hover {background:none;color:white}
 #setShelf span:last-child, #quiz svg:last-child {margin-left:auto}
 #main {min-width:0}
+#syncBar:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;margin-bottom:14px;border:1px solid var(--soft);background:var(--tray);border-radius:12px;color:var(--sub);font-size:13px;line-height:1.6}
+#syncBar button{flex:none;color:var(--mint);min-height:30px;font-weight:600}
+#syncBar button:disabled{color:var(--dust)}
+#syncBar[data-error=true] #syncText{color:var(--warn)}
+.focus #syncBar:not([hidden]){display:none}
 #hero {position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:clamp(145px,10.7vw,182px);padding:9px 0;overflow:hidden}
 .plot {position:absolute;inset:0 0 0 49%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#0008 18%,black 45%,black 87%,transparent);pointer-events:none}
 #plate {width:100%;height:100%;display:block}

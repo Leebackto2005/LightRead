@@ -70,6 +70,8 @@
   const created=installed?checkList(get('created',[])):[];
   let daily=null;
   const all=[...created,...mySet,...publicSet];
+  const todaySet=[];
+  let dayPlan=null,openGroup=null,dayBusy=false;
   if(!publicSet.length){$('story').textContent='未加载到读物，请刷新页面。';return}
   const records=get('scores',{}),readItems=new Set(get('complete',[])),recent=get('last','');
   const settings=get('preferences',{size:21,animation:true,highlight:true});
@@ -82,9 +84,9 @@
   if(installed&&initialId)history.replaceState(null,'',location.pathname);
   let story=preferred,section=sectionOf(story),mode='en',category='',wordIndex=0;
   let guesses=[],checked=false,titleTimer,canvasRefresh=0,composerDraft='',writing=false;
-  const allChapters=()=>section==='mine'?mySet:section==='made'?created:publicSet;
-  const sectionTitle=()=>section==='mine'?'考研串读':section==='made'?'我的串文':'公开选读';
-  function sectionOf(a){return mySet.includes(a)?'mine':created.includes(a)?'made':'open'}
+  const allChapters=()=>section==='today'?todaySet:section==='mine'?mySet:section==='made'?created:publicSet;
+  const sectionTitle=()=>section==='today'?'今日串读':section==='mine'?'考研串读':section==='made'?'我的串文':'公开选读';
+  function sectionOf(a){return todaySet.includes(a)?'today':mySet.includes(a)?'mine':created.includes(a)?'made':'open'}
   function filtered(){
     const s=normal($('search').value);
     return allChapters().filter(a=>(!category||a.category===category)&&
@@ -200,14 +202,20 @@
     $('metrics').textContent=tokens(fullText(story)).length+' 词 · '+story.words.length+' 个目标词';
     $('question').textContent=story.question;
     $('source').href=story.link;$('source').replaceChildren(document.createTextNode('延伸阅读 · '+story.source),icon('out'));
-    $('credit').textContent=created.includes(story)?'DeepSeek 生成 · 内容供练习参考':'DeepSeek 初拟 · Lread 校订';
+    $('credit').textContent=created.includes(story)||section==='today'?'DeepSeek 生成 · 内容供练习参考':'DeepSeek 初拟 · Lread 校订';
     $('prev').disabled=pos===0;
-    $('next').replaceChildren(document.createTextNode(pos===set.length-1?'回到首篇':'下一篇'),icon('right'));
+    const more=section==='today'&&pos===set.length-1&&dayPlan.groups.length>set.length;
+    $('next').replaceChildren(document.createTextNode(more?'生成下一篇':pos===set.length-1?'回到首篇':'下一篇'),icon('right'));
     $('read').lastElementChild.textContent=readItems.has(story.id)?'已读':'标为已读';
     $('read').setAttribute('aria-pressed',readItems.has(story.id));
   }
   $('prev').onclick=()=>go(allChapters()[allChapters().indexOf(story)-1], '',{reset:true});
-  $('next').onclick=()=>go(allChapters()[(allChapters().indexOf(story)+1)%allChapters().length],'',{reset:true});
+  $('next').onclick=e=>{
+    const list=allChapters(),n=list.indexOf(story)+1;
+    if(section==='today'&&n===list.length&&n<dayPlan.groups.length){
+      if(e.isTrusted&&!dayBusy)openGroup(n,true);
+    }else go(list[n%list.length],'',{reset:true});
+  };
   $('read').onclick=()=>{
     if(readItems.has(story.id))readItems.delete(story.id);else readItems.add(story.id);
     save('complete',[...readItems]);info();sidebar();
@@ -227,7 +235,8 @@
     if(show&&floating)$('focusCard').classList.add('float');
     const word=story.words[i],gloss=story.gloss[i],value=recordFor(story,word);
     const state=exam.tag(word);
-    const tag=section==='mine'?(newSet.has(word)?'已背 · 新词':'已背 · 复习词'):state?'考研 · '+state:'';
+    const tag=section==='today'?(story.fresh.includes(word)?'已背 · 新词':'已背 · 复习词'):
+      section==='mine'?(newSet.has(word)?'已背 · 新词':'已背 · 复习词'):state?'考研 · '+state:'';
     const heading=node('div','wordHead');
     heading.append(node('strong','',word));
     if(tag)heading.append(node('span','badge',tag));
@@ -473,10 +482,11 @@
   $('setShelf').onclick=()=>{
     if(!mySet.length&&!created.length)return about();
     const list=node('div','shelves');
-    for(const [label,items] of [['考研串读',mySet],['我的串文',created],['公开选读',publicSet]]){
+    for(const [label,items] of [['今日串读',todaySet],['考研串读',mySet],['我的串文',created],['公开选读',publicSet]]){
       if(!items.length)continue;
       const b=btn('',()=>go(items.includes(story)?story:items[0],'',{reset:true}),'shelfRow');
-      b.append(node('strong','',label+' · '+items.length+' 篇'),node('small','',items===mySet?
+      b.append(node('strong','',label+' · '+items.length+' 篇'),node('small','',items===todaySet?
+        dayPlan.date+' · 已生成 '+todaySet.length+' / '+dayPlan.groups.length+' 篇':items===mySet?
         personal.date+' · '+personal.book+' · '+newSet.size+' 新词 / '+personal.review.length+' 复习词':
         items===created?'用自己选的词写成的文章':'胶片、声音、时尚、设计与计算机'),icon('right'));list.append(b);
     }
@@ -599,11 +609,93 @@
   });
   small.addEventListener('change',closeWord);
   window.addEventListener('resize',()=>{if(window.innerWidth>810)openIndex(false)});
-  const exam=lreadBookUI({$,node,btn,modal,icon,all,go,seed:examSeed,stored:examStore,
+  const bookUI=(seed,stored)=>lreadBookUI({$,node,btn,modal,icon,all,go,seed,stored,
     persist:keepExam,compose:installed?composeFrom:null,refresh:wordPanel});
+  let exam=bookUI(examSeed,examStore);
   setPrefs();render();
   if(framed)window.parent.postMessage('lread-ready',owner);
   /* ext:compose */
+  if(installed&&examSeed?.bookId&&initialId==='mine'){
+    const bar=$('syncBar'),status=$('syncText'),action=$('syncAction');
+    const ask=(op,data={})=>chrome.runtime.sendMessage({to:'worker',op,...data});
+    let warning='',retryIndex=-1;
+    function line(message='',error=false){
+      bar.hidden=false;bar.dataset.error=String(error||!!warning);
+      const groups=dayPlan?.groups||[],date=dayPlan?.date?.slice(5)||'';
+      const count=groups.reduce((n,g)=>n+g.words.length,0);
+      const label=groups.length?date+' · '+count+' 词 · 已生成 '+todaySet.length+' / '+groups.length+' 篇':'今天还没有完成整组新词或复习词。';
+      status.textContent=message||[warning,label].filter(Boolean).join(' · ');
+      action.disabled=dayBusy;
+      action.textContent=dayBusy?'请稍候':retryIndex>=0?'重试':section!=='today'&&todaySet.length?'回到今日':'同步进度';
+      $('next').disabled=dayBusy&&section==='today';
+    }
+    function include(item){
+      if(!item||todaySet.some(a=>a.id===item.id))return;
+      const clean=s=>s.replaceAll('**','');
+      const [checkedItem]=checkList([{...item,paragraphs:item.paragraphs.map(p=>({en:clean(p.en),zh:clean(p.zh)})),
+        gloss:item.gloss.map(clean),question:clean(item.question)}]);
+      if(!checkedItem)throw Error('Invalid article');
+      todaySet.push(checkedItem);all.unshift(checkedItem);
+    }
+    openGroup=async(index,retry=false)=>{
+      if(dayBusy||!dayPlan?.groups[index])return;
+      const start=story;
+      retryIndex=-1;dayBusy=true;
+      line('DeepSeek 正在写第 '+(index+1)+' / '+dayPlan.groups.length+' 篇 · 可先读当前文章');
+      try{
+        const res=await ask('dailyGroup',{index,date:dayPlan.date,retry});
+        dayBusy=false;
+        if(!res?.article){
+          retryIndex=index;
+          line(res?.error||'生成中断，请重试。',true);say(status.textContent);return;
+        }
+        include(res.article);
+        if(start===story&&mode==='en'&&!$('modal').open)go(todaySet[index],'',{reset:true});
+        else{sidebar();info();say('已生成，可在「今日串读」中查看。')}
+        line();
+      }catch{
+        dayBusy=false;retryIndex=index;line('串文暂未完成，请稍后重试。',true);
+      }
+    };
+    async function sync(){
+      if(dayBusy)return;
+      const start=story;
+      dayBusy=true;retryIndex=-1;warning='';line('正在同步扇贝 · 当前为上次读本');
+      try{
+        const result=await ask('dailySync');
+        dayBusy=false;
+        if(!result?.plan){line((result?.error||'暂时无法同步')+'，保留上次读本。',true);return}
+        if(dayPlan&&dayPlan.date!==result.plan.date){todaySet.length=0;if(section==='today')go(mySet[0]||publicSet[0])}
+        warning=result.error||'';
+        dayPlan=result.plan;
+        if(result.book){
+          const stored=(await chrome.storage.local.get(LreadExam.key))[LreadExam.key];
+          exam=bookUI(result.book,stored);
+        }
+        for(const group of dayPlan.groups)if(group.article)include(group.article);
+        if(todaySet.length&&start===story&&mode==='en'&&!$('modal').open){
+          const preferred=todaySet.find(a=>a.id===get('last',''))||todaySet[0];
+          go(preferred,'',{reset:true});
+        }
+        if(!todaySet.length&&dayPlan.groups.length&&!warning)await openGroup(0);
+        else line();
+      }catch{dayBusy=false;line('暂时无法同步，保留上次读本。',true)}
+    }
+    action.onclick=e=>{
+      if(!e.isTrusted||dayBusy)return;
+      if(retryIndex>=0)return openGroup(retryIndex,true);
+      if(section!=='today'&&todaySet.length){go(todaySet[0]);line();return}
+      sync();
+    };
+    const refreshLabel=()=>{if(!dayBusy&&retryIndex<0&&todaySet.length)line()};
+    new MutationObserver(refreshLabel).observe($('edition'),{childList:true});
+    const visible=()=>{
+      if(document.visibilityState!=='visible')return;
+      document.removeEventListener('visibilitychange',visible);
+      sync();
+    };
+    document.addEventListener('visibilitychange',visible);visible();
+  }
   if(installed&&!framed&&/^compose-[a-f0-9-]{36}$/.test(initialId)){
     const draft=await chrome.runtime.sendMessage({to:'worker',op:'takeDraft',ticket:initialId}).catch(()=>null);
     if(Array.isArray(draft?.words))composeFrom(draft.words);
