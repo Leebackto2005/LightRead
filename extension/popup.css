@@ -49,7 +49,8 @@ nav .on{color:#2d4111;font-weight:600;border-color:var(--moss)}
 #phraseNote:not(:empty){margin-top:3px}
 #sense,.item p{white-space:pre-line;line-height:1.75;color:#414b35}
 #capture{width:100%;min-height:42px;border-top:1px solid var(--line);margin:14px 0 0}
-#capture kbd{margin-left:auto;color:#616957}
+.mode{width:100%;display:flex;gap:8px;align-items:center;min-height:39px;border-top:1px solid var(--line)}
+#capture kbd,.mode kbd{margin-left:auto;color:#616957}
 .hint,.speechPanel .links{font-size:12px;color:#636954;line-height:1.65}
 .shortcutRow{display:flex;justify-content:space-between;margin:0 0 5px}
 #setShortcut{text-decoration:underline;text-underline-offset:3px}

@@ -204,6 +204,9 @@ const LreadSelection=(()=>{
   }
   const style=`
 [hidden]{display:none!important}
+.sentenceTabs{display:flex;gap:4px;width:fit-content;max-width:100%;border:1px solid #63772b30;border-radius:12px;background:#ffffff69;padding:3px;margin:6px 0 10px}
+.paper .sentenceTabs button{font:600 13px/1.45 system-ui;padding:6px 13px;border-radius:9px;color:var(--ink)}
+.paper .sentenceTabs button[aria-selected=true]{background:#364c22;color:#fffdf7}
 .card.paper{
   --ink:#24371b;--text:#36412b;--muted:#42502e;--icon:#3a4c22;--accent:#9e1047;--hair:#a743533e;
   --paper:#fffaf1;--mono:"Cascadia Mono",Consolas,"Courier New",monospace;
@@ -359,6 +362,7 @@ const LreadSelection=(()=>{
 .lower{border-top:1px dashed var(--hair);margin-top:16px;padding-top:8px}
 .translation{font:700 19px/1.46 var(--sans);white-space:pre-wrap}
 .sentence .translation{margin-top:4px}
+.sentence .sourceQuote{font:500 15px/1.55 var(--sans);color:var(--muted);padding:3px 0 8px;overflow-wrap:anywhere}
 .translation.long{font:550 16px/1.77 var(--sans);text-wrap:pretty}
 .sentence .term{font-size:clamp(22px,6.5cqw,32px)}
 .sentence .entry{margin:4px 0;gap:7px}

@@ -169,6 +169,7 @@ async function keyLabel(){
 function update(){
   $('state').textContent=$('enabled').checked?'划词即译':'已暂停';
   $('capture').disabled=$('query').disabled=!$('enabled').checked;
+  for(const cmd of ['read-block','read-page'])if($(cmd))$(cmd).disabled=!$('enabled').checked;
   if(!$('enabled').checked)dismiss();
   else if($('answer').hidden)$('lookup').disabled=false;
   $('autoStudy').disabled=!$('online').checked;
@@ -326,5 +327,13 @@ $('capture').onclick=async()=>{if(await ask('start'))window.close();else say('�
   if(!hasKey)$('config').open=true;
   const shortcut=commands.find(c=>c.name==='read-box')?.shortcut;
   $('keyLabel').textContent=shortcut||'未绑定';
+  for(const [cmd,label] of [['read-block','blockKey'],['read-page','pageKey']]){
+    if(!$(cmd))continue;
+    $(label).textContent=commands.find(c=>c.name===cmd)?.shortcut||'未绑定';
+    $(cmd).onclick=async()=>{
+      if(await chrome.runtime.sendMessage({to:'worker',op:'pageMode',cmd}))window.close();
+      else say('请刷新普通网页后再试。');
+    };
+  }
   $('setShortcut').textContent=shortcut?'更改快捷键':'设置快捷键';
 })();

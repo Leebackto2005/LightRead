@@ -12,7 +12,7 @@ EXT = ROOT / "extension"
 FILES = set("""audio.js content.js words.js client.js manifest.json offscreen.html offscreen.js popup.css popup.html
 popup.js options.html options.css options.js voice-config.js usage.js stream.js speech-ui.js syntax.js tts.js vault.js vocab.js worker.js
 selection-art.js exam.js exam-ui.js study.html study-core.js study-topics.js study-ai.js reader.js reader-art.js reader-data.js reader.css
-updates.js update-ui.js daily-reader.js""".split())
+updates.js update-ui.js daily-reader.js bilingual.js""".split())
 LICENSES = set("""ECDICT.txt UK-GPL3.txt US-cmudict-ipa.txt US-cmudict.txt buffer-MIT.txt
 eng-model-Apache.txt ieee754-BSD.txt ipa-LICENSE ipa-README.md ipa-en_UK.txt ipa-en_US.txt
 regenerator-runtime.txt tesseract-core.txt tesseract.js.md tesseract.min.js.LICENSE.txt

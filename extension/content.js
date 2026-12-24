@@ -80,7 +80,42 @@ function setupLreadSelection(){
   const player=createLightReadPlayer();
   const client=createLightReadText(),fetchSentence=client.read;
   const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const bilingual=typeof createLreadBilingual==='function'?createLreadBilingual({ask,close}):null;
+  // A live Range moves when the reader rebuilds a paragraph. Keep the original
+  // endpoints and the raw selection, even when lookup expands a partial word.
+  let sourceSelection=null,sourceObserver=null,selectingCardText=false;
+  function trackSelection(source){
+    if(!source)return; // OCR has a rectangle, no document selection.
+    sourceSelection=source;
+    // Removing a paragraph can collapse a Range without a selectionchange
+    // event in Chromium. Watch only the two paths, never the whole subtree.
+    sourceObserver=new MutationObserver(releaseStaleSelection);
+    const seen=new Set();
+    for(let node of [source.startContainer,source.endContainer]){
+      while(node&&!seen.has(node)){
+        seen.add(node);
+        sourceObserver.observe(node,node.nodeType===3?{characterData:true}:{childList:true});
+        node=node.parentNode;
+      }
+    }
+  }
+  function matchesSource(source){
+    const sel=getSelection();
+    if(!source||!sel||sel.isCollapsed||sel.rangeCount!==1)return false;
+    const r=sel.getRangeAt(0);
+    return r.startContainer===source.startContainer&&r.startOffset===source.startOffset&&
+      r.endContainer===source.endContainer&&r.endOffset===source.endOffset&&sel.toString()===source.raw;
+  }
+  function releaseStaleSelection(){
+    if(!sourceSelection||selectingCardText||matchesSource(sourceSelection))return;
+    // A user may select a definition inside the closed shadow root to copy it.
+    const inner=shadow?.getSelection?.();
+    if(inner&&!inner.isCollapsed&&card?.contains(inner.anchorNode))return;
+    close();
+  }
   function close(){
+    sourceObserver?.disconnect();sourceObserver=null;
+    sourceSelection=null;selectingCardText=false;
     player.stop(true);token++;
     detachArt?.();detachArt=null;
     detachMotion?.();detachMotion=null;
@@ -125,7 +160,11 @@ function setupLreadSelection(){
     if(!host)mount();
     if(!card){
       card=el('section');card.setAttribute('role','dialog');card.setAttribute('aria-label','Lread');
-      card.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
+      card.addEventListener('mousedown',e=>{
+        if(e.target.closest('button'))e.preventDefault();
+        // Chromium collapses the page selection before starting a drag inside the card.
+        else if(e.button===0)selectingCardText=true;
+      });
       shadow.append(card);
     }
     if(cls==='paper'){
@@ -356,7 +395,7 @@ function setupLreadSelection(){
     if(text.length>50)shell.classList.add('longSentence');
     // Reuse the source term as an analysis arrives so it only receives one imprint.
     const sourceTerm=short?term(text):null;
-    const panels=[el('div','panel lower'),el('div','panel')];
+    const panels=[el('div','panel'),el('div','panel')];
     function color(role){
       if(/补足|补语|表语/.test(role))return 4;
       if(/主语/.test(role))return 0;
@@ -383,10 +422,15 @@ function setupLreadSelection(){
     function draw(i){
       if(ticket!==token)return;
       const d=data[i],panel=panels[i];
-      const {top,title,bar}=header(i?1:2,i?'句子成分':'中文翻译',i?'':'DeepSeek');
+      const {top,title,bar}=header(i?2:1,i?'句子成分':'中文翻译',i?'':'DeepSeek');
       if(i&&sourceTerm?.isConnected)shell.classList.add('settled');
       if(i&&panel.querySelector('.chips'))shell.classList.add('ruled');
       panel.replaceChildren(top);
+      if(!i){
+        const quote=el('div','raw sourceQuote',text);
+        panel.append(quote);
+        if(short)bar.append(speaker(text,'en'));
+      }
       if(i){
         if(d?.skip||d?.error)bar.append(button('分析句子成分','ex',d.skip?'分析成分':'重新分析',()=>request(1,false)));
         const parts=Array.isArray(d?.answer)?d.answer:progress?.parts;
@@ -450,14 +494,34 @@ function setupLreadSelection(){
       if(res?.hide){close();return}
       if(i)progress=null;
       data[i]=res||{error:'请求失败，请重试。'};
+      if(i&&data[i].skip&&!panels[i].hidden){request(1,false);return}
       draw(i);
     }
+    const tabs=el('div','panel sentenceTabs');
+    tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','句子工具');
+    function select(i){
+      panels.forEach((p,k)=>{
+        p.hidden=k!==i;tabs.children[k].setAttribute('aria-selected',String(k===i));
+        tabs.children[k].tabIndex=k===i?0:-1;
+      });
+      if(i&&(!data[1]||data[1].skip))request(1,false);
+      position();
+    }
+    ['翻译','长难句分析'].forEach((name,i)=>{
+      const b=button(name,'',name,()=>select(i));
+      b.setAttribute('role','tab');b.id='lr-tab-'+i;
+      b.setAttribute('aria-controls','lr-view-'+i);panels[i].id='lr-view-'+i;
+      panels[i].setAttribute('role','tabpanel');panels[i].setAttribute('aria-labelledby',b.id);
+      b.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();select(1-i);tabs.children[1-i].focus()}};
+      tabs.append(b);
+    });
+    select(0);
     request(0,false);request(1,true);
-    shell.append(panels[1],panels[0]);
+    shell.append(tabs,...panels);
     show('paper',shell);
   }
-  async function read(value,rect,example='',hint=null){
-    close();anchor=rect;const id=token;
+  async function read(value,rect,example='',hint=null,source=null){
+    close();anchor=rect;trackSelection(source);const id=token;
     const text=LRWords.clean(value).trim().replace(/\s+/g,' ');
     if(text.length>1200){notice('请一次选取 1200 字符以内的英文。',true);return}
     if(!LRWords.single(text)){sentenceView(text,id);return}
@@ -524,7 +588,8 @@ function setupLreadSelection(){
     if(!g.shift&&!end&&!start)return;
     const rect=end||rects[g.x<g.startX?0:rects.length-1];
     const item=LRWords.single(value)?LRWords.context(range,raw):null;
-    return {value:item?.word||value,rect,item,raw};
+    const {startContainer,startOffset,endContainer,endOffset}=range;
+    return {value:item?.word||value,rect,item,raw,source:{startContainer,startOffset,endContainer,endOffset,raw}};
   }
   function commitSelection(g){
     if(g!==settling||boxing||document.hidden)return;
@@ -536,10 +601,11 @@ function setupLreadSelection(){
     if(!next.item&&next.raw!==g.released)return;
     const finish=()=>{
       if(g!==settling||boxing||document.hidden)return;
-      const current=getSelection()?.toString();
-      if(current!==next.raw)return;
+      if(!matchesSource(next.source))return;
       cancelSelection();
-      read(next.value,next.rect,next.item?exampleFor(next.value):'',next.item&&LRWords.hint(next.item));
+      // Only local word lookups use the surrounding sentence as an example.
+      const example=next.item||LRWords.single(next.value)?exampleFor(next.value):'';
+      read(next.value,next.rect,example,next.item&&LRWords.hint(next.item),next.source);
     };
     clearTimeout(selectionTimer);
     if(!next.item||g.keyboard)selectionTimer=setTimeout(finish,g.keyboard?115:34);
@@ -554,12 +620,17 @@ function setupLreadSelection(){
     selectionTimer=setTimeout(()=>commitSelection(g),0);
   }
   function down(e){
-    if(!e.isTrusted||boxing||e.composedPath().includes(host))return;
+    if(!e.isTrusted||boxing||bilingual?.picking()||e.composedPath().includes(host))return;
     close();
     if(e.button!==0||e.ctrlKey||e.metaKey||e.altKey||editable(e.composedPath()[0]))return;
     gesture={startX:e.clientX,startY:e.clientY,id:e.pointerId,shift:e.shiftKey};
   }
   function up(e){
+    if(selectingCardText&&e.isTrusted){
+      selectingCardText=false;
+      releaseStaleSelection();
+      return;
+    }
     if(!e.isTrusted||!gesture||boxing||e.button!==0||
         (e.pointerId!=null&&gesture.id!=null&&e.pointerId!==gesture.id))return;
     const g=gesture;gesture=null;
@@ -573,12 +644,15 @@ function setupLreadSelection(){
   window.addEventListener('mousedown',e=>{if(!gesture&&!window.PointerEvent)down(e)},true);
   window.addEventListener('pointerup',up,true);
   window.addEventListener('mouseup',up,true);
-  window.addEventListener('pointercancel',cancelSelection,true);
+  window.addEventListener('pointercancel',()=>{
+    cancelSelection();selectingCardText=false;releaseStaleSelection();
+  },true);
   window.addEventListener('dblclick',e=>{
     if(!e.isTrusted||settling||host||boxing||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||editable(e.composedPath()[0]))return;
     settle({startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY});
   },true);
   document.addEventListener('selectionchange',()=>{
+    releaseStaleSelection();
     if(gesture&&!document.hidden&&!getSelection()?.isCollapsed)warm();
     if(!settling)return;
     if(performance.now()>settling.until){cancelSelection();return}
@@ -593,6 +667,11 @@ function setupLreadSelection(){
       settle({keyboard:true,shift:true});
   },true);
   window.addEventListener('keydown',e=>{
+    if(bilingual&&e.isTrusted&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.repeat&&
+        ['KeyA','KeyS'].includes(e.code)&&!editable(e.target)){
+      bilingual.fallback(e.code==='KeyA'?'read-page':'read-block');
+    }
+    if(e.key==='Escape'&&bilingual&&!host)bilingual.stop();
     if(!globalThis.location?.protocol?.startsWith('chrome-extension')&&e.isTrusted&&e.altKey&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyQ'&&!e.repeat&&!editable(e.target)){
       const id=token;
       // Let Edge deliver the registered command first. Don't consume reassigned keys.
@@ -602,9 +681,10 @@ function setupLreadSelection(){
       },90);
     }
     if(e.key==='Escape'||e.shiftKey&&/^(Arrow|Home|End)/.test(e.key))cancelSelection();
-    if(e.key==='Escape'&&host){if(boxing){e.preventDefault();e.stopPropagation()}close()}
+    if(e.key==='Escape'&&(host||sourceSelection)){if(boxing){e.preventDefault();e.stopPropagation()}close()}
   },true);
-  window.addEventListener('scroll',e=>{if(host&&!boxing&&!e.composedPath().includes(host))close()},true);
+  window.addEventListener('scroll',e=>{if((host||sourceSelection)&&!boxing&&!e.composedPath().includes(host))close()},true);
+  window.addEventListener('blur',()=>{if(sourceSelection)close()});
   window.addEventListener('resize',close);
   window.addEventListener('pagehide',close);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)close()});
@@ -628,6 +708,7 @@ function setupLreadSelection(){
     }catch{return null}
   }
   function boxMode(){
+    bilingual?.cancelPick();
     close();mount();boxing=true;
     // A deliberate box command can prepare the local OCR engine while dragging.
     ask('prepareOCR').catch(()=>{});
@@ -676,7 +757,11 @@ function setupLreadSelection(){
   chrome.runtime.onMessage.addListener((m,_,send)=>{
     if(m.op==='ping'){send({version:chrome.runtime.getManifest().version});return}
     if(m.op==='box'){if(!boxing)boxMode();send(true)}
-    if(m.op==='pause')close();
+    if(m.op==='pageMode'&&bilingual){
+      if(editable(document.activeElement)&&document.activeElement!==host){send(false);return}
+      bilingual.toggle(m.cmd);send(true)
+    }
+    if(m.op==='pause'){close();bilingual?.stop()}
   });
 
 }

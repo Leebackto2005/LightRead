@@ -518,6 +518,68 @@ test('MiniMax JSON audio list and a normal full reply use only one request each'
     assert.equal(m.posted.at(-1).op,Array.isArray(reply)?'seal':'play');
   }
 });
+test('Releasing an English selection opens the translation directly, only for a stable gesture',()=>{
+  const events={},views=[],text='Nunhead Festivals',node={nodeType:3,parentElement:{closest:()=>null}};
+  const rect={left:10,right:160,top:10,bottom:30,width:150,height:20};
+  const range={startContainer:node,startOffset:0,endContainer:node,endOffset:text.length,
+    commonAncestorContainer:node,getClientRects:()=>[rect]};
+  const selection={anchorNode:node,focusNode:node,isCollapsed:false,rangeCount:1,
+    getRangeAt:()=>range,toString:()=>selection.isCollapsed?'':text};
+  const listen=(key,fn)=>events[key]=fn;
+  const timers=new Set();
+  const cx=vm.createContext({...env(),performance:{now:()=>0},getSelection:()=>selection,
+    setTimeout(fn){timers.add(fn);return fn},clearTimeout:fn=>timers.delete(fn),
+    createLightReadPlayer:()=>({stop:noop}),MutationObserver:class{observe(){}disconnect(){}},
+    window:{addEventListener:listen},document:{addEventListener:listen},
+    chrome:{runtime:{onMessage:{addListener:noop},sendMessage:async()=>true}},
+    showSentence:value=>views.push(value)});
+  vm.runInContext(source('words.js')+'\n'+source('client.js')+'\n'+source('content.js').replace(
+    '  const nextFrame=', '  sentenceView=showSentence;const nextFrame='),cx);
+  const event={isTrusted:true,button:0,clientX:10,clientY:20,composedPath:()=>[node]};
+  const drag=()=>{events.pointerdown(event);events.pointerup({...event,clientX:159})};
+  const settle=()=>{for(const fn of timers){timers.delete(fn);fn()}};
+  events.selectionchange();settle();assert.deepEqual(views,[]);
+  drag();selection.isCollapsed=true;events.selectionchange();settle();assert.deepEqual(views,[]);
+  selection.isCollapsed=false;drag();events.selectionchange();settle();
+  assert.deepEqual(views,[text]);
+});
+test('Selection cards follow the original range, including while a lookup is pending',async()=>{
+  const events={},pending=[];
+  let selection,notify,disconnects=0,stops=0;
+  const cx=vm.createContext({...env(),getSelection:()=>selection,
+    createLightReadPlayer:()=>({stop(){stops++}}),
+    MutationObserver:class{
+      constructor(cb){notify=cb}
+      observe(){}
+      disconnect(){disconnects++}
+    },
+    window:{addEventListener:noop},document:{addEventListener:(key,fn)=>events[key]=fn},
+    chrome:{runtime:{onMessage:{addListener:noop},sendMessage:()=>new Promise(resolve=>pending.push(resolve))}}});
+  vm.runInContext(source('words.js')+'\n'+source('client.js')+'\n'+source('content.js').replace(
+    '  const nextFrame=', '  globalThis.qa={read,close};const nextFrame='),cx);
+  // A partial drag on "close" must keep the card for the expanded word.
+  const node={nodeType:3},range={startContainer:node,endContainer:node,startOffset:1,endOffset:4};
+  const select=r=>({rangeCount:1,isCollapsed:false,getRangeAt:()=>r,toString:()=>'los'});
+  const read=()=>cx.qa.read('close',{},'',null,{...range,raw:'los'});
+  selection=select(range);
+  const first=read();
+  events.selectionchange();notify();assert.equal(disconnects,0);
+  selection=select({...range,startContainer:{},endContainer:{}});
+  events.selectionchange();assert.equal(disconnects,1);
+  selection=select(range);
+  const second=read();
+  pending.shift()({hide:true});await first;assert.equal(disconnects,1);
+  // A replaced paragraph can collapse the range without firing selectionchange.
+  selection={rangeCount:0,isCollapsed:true};notify();assert.equal(disconnects,2);
+  pending.shift()({hide:true});await second;
+  selection=select(range);
+  const third=read();
+  selection={rangeCount:0,isCollapsed:true};events.selectionchange();assert.equal(disconnects,3);
+  pending.shift()({hide:true});await third;
+  const ocr=cx.qa.read('close',{}),before=stops;
+  events.selectionchange();assert.equal(stops,before);
+  pending.shift()({hide:true});await ocr;
+});
 test('Word and sentence content scripts ignore late completions from closed cards',async()=>{
   const ports=[];
   const cx=vm.createContext({...env(),createLightReadPlayer:()=>({stop:noop}),
@@ -1180,4 +1242,35 @@ test('Only Lread popup messages can manage updates or initiate a manual check',a
   const popup={id:'example',url:extensionPage('popup.html')};
   assert.equal((await askWorker(m,msg,popup)).enabled,false);assert.equal(m.prefs[updateKey].enabled,false);
   assert.equal((await askWorker(m,{...msg,action:'status'},popup)).current,'1.9.9');
+});
+test('Block and page shortcuts respect unassigned keys, remapping and pause',async()=>{
+  const m=mock(),manifest=JSON.parse(source('manifest.json'));
+  for(const [cmd,key] of [['read-block','Alt+S'],['read-page','Alt+A']]){
+    assert.equal(manifest.commands[cmd].suggested_key.default,key);
+    for(const shortcut of ['',key,'Ctrl+Shift+X']){
+      m.cx.chrome.commands.getAll=async()=>[{name:cmd,shortcut}];
+      assert.equal(await askWorker(m,{op:'allowMode',cmd},fixture),shortcut===key);
+    }
+  }
+  m.prefs.enabled=false;
+  assert.ok((await askWorker(m,{op:'canTranslate'},fixture)).error);
+  assert.equal(m.calls.length,0);
+});
+test('Only popup can dispatch translation commands, always to the top frame',async()=>{
+  const m=mock(),sent=[];
+  m.cx.chrome.tabs={query:async()=>[{id:7}],sendMessage:async(id,msg,opts)=>{
+    sent.push([id,msg.cmd,opts.frameId]);return true;
+  }};
+  const msg={op:'pageMode',cmd:'read-page'},popup={id:'example',url:extensionPage('popup.html')};
+  assert.equal((await askWorker(m,msg,fixture)).unsupported,true);
+  assert.equal(await askWorker(m,{...msg,cmd:'other'},popup),false);
+  assert.equal(await askWorker(m,msg,popup),true);
+  assert.deepEqual(sent,[[7,'read-page',0]]);
+});
+test('Long paragraph splitting preserves English text within provider limits',()=>{
+  const chunks=vm.runInNewContext(source('bilingual.js').replace('  function layer(p){','  return chunks;function layer(p){')+'\ncreateLreadBilingual({})',{});
+  const text='A paragraph can span several lines. '.repeat(105).trim();
+  const parts=chunks(text);
+  assert.ok(parts.length>2&&parts.every(p=>p.length<=1200));
+  assert.equal(parts.join(' '),text);
 });

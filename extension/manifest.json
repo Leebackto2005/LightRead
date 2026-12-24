@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lread",
-  "version": "1.7.4",
+  "version": "1.7.7",
   "description": "划选英文单词或句子，查看释义、成分和翻译。支持词文串学、双语阅读、填空复习、MiniMax 朗读及离线图片识别。",
   "icons": {
     "16": "icons/16.png",
@@ -32,6 +32,8 @@
     "open_in_tab": true
   },
   "commands": {
+    "read-block": {"suggested_key":{"default":"Alt+S"},"description":"点选英文段落并显示译文"},
+    "read-page": {"suggested_key":{"default":"Alt+A"},"description":"整页双语或恢复原文"},
     "read-box": {
       "suggested_key": {
         "default": "Alt+Q"
@@ -51,6 +53,7 @@
         "speech-ui.js",
         "reader-art.js",
         "selection-art.js",
+        "bilingual.js",
         "content.js"
       ],
       "run_at": "document_start"

@@ -339,7 +339,13 @@ chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==='local'&&(changes.enabled?.newValue===false||changes.online?.newValue===false))resetText();
   if(area==='local'&&(changes.speech?.newValue===false||changes.enabled?.newValue===false))LightReadTTS.reset();
 });
-chrome.commands.onCommand.addListener((cmd,tab)=>{if(cmd==='read-box')startBox(tab)});
+async function pageMode(tab,cmd){
+  if(!tab?.id||!['read-block','read-page'].includes(cmd)||!(await settings()).enabled)return false;
+  try{return !!(await chrome.tabs.sendMessage(tab.id,{op:'pageMode',cmd},{frameId:0}))}catch{return false}
+}
+chrome.commands.onCommand.addListener((cmd,tab)=>{
+  if(cmd==='read-box')startBox(tab);else pageMode(tab,cmd);
+});
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(sender.id!==chrome.runtime.id||msg?.to!=='worker')return;
   const internal=sender.url===chrome.runtime.getURL('popup.html');
@@ -411,6 +417,17 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
       return pronunciation(msg.word.toLowerCase());
     if(msg.op==='study'&&reading)return result(msg.value,true,{auto:true});
     if(msg.op==='bookmark'&&reading)return bookmark(msg.word,msg.add===true);
+    if(msg.op==='pageMode'&&internal)return pageMode((await chrome.tabs.query({active:true,currentWindow:true}))[0],msg.cmd);
+    if(msg.op==='allowMode'&&web&&['read-block','read-page'].includes(msg.cmd)){
+      if(!(await settings()).enabled)return false;
+      const commands=await chrome.commands.getAll().catch(()=>[]);
+      return commands.find(c=>c.name===msg.cmd)?.shortcut===(msg.cmd==='read-block'?'Alt+S':'Alt+A');
+    }
+    if(msg.op==='canTranslate'&&web){
+      const prefs=await settings();
+      if(!prefs.enabled||!prefs.online)return {error:'请在 Lread 中开启划词和在线翻译。'};
+      return await translationKey()?{ok:true}:{error:'请先在 Lread 设置中保存 DeepSeek 密钥。'};
+    }
     if(msg.op==='allowBox'&&web){
       if(!(await settings()).enabled)return false;
       // Only run the page fallback when Alt+Q is still assigned to Lread.
